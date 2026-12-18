@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#2e7d32">
+<link rel="manifest" href="manifest.json">
+<title>Controle de Gastos</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: Arial, sans-serif; margin: 0; background: #f4f6f4; color: #222; }
+  header { background: #2e7d32; color: #fff; padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; }
+  header h1 { font-size: 20px; margin: 0; }
+  header button { background: transparent; border: 0; color: #fff; font-size: 24px; margin-left: 12px; cursor: pointer; }
+  main { padding: 16px; max-width: 480px; margin: 0 auto; }
+  .tela { display: none; }
+  .tela.ativa { display: block; }
+  label { display: block; margin: 14px 0 6px; font-weight: bold; }
+  select, input[type=number], input[type=date], input[type=text] { width: 100%; padding: 14px; font-size: 16px; border: 1px solid #bbb; border-radius: 10px; background: #fff; }
+  .btn { width: 100%; padding: 16px; font-size: 18px; border: 0; border-radius: 12px; margin-top: 16px; cursor: pointer; }
+  .btn-voz { background: #1565c0; color: #fff; }
+  .btn-foto { background: #eceff1; color: #222; }
+  .btn-salvar { background: #2e7d32; color: #fff; }
+  .btn-sec { background: #eceff1; color: #222; }
+  #miniatura { max-width: 100%; margin-top: 10px; border-radius: 10px; display: none; }
+  #aviso { margin-top: 12px; padding: 10px; border-radius: 8px; display: none; }
+  .item { display: flex; align-items: center; justify-content: space-between; background: #fff; padding: 12px; border-radius: 10px; margin-top: 8px; }
+  .item button { border: 0; background: transparent; font-size: 20px; margin-left: 8px; cursor: pointer; }
+  h2 { margin-top: 24px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+  .chip { padding: 10px 14px; border-radius: 20px; background: #e0e0e0; border: 0; font-size: 14px; cursor: pointer; }
+  .chip.sel { background: #2e7d32; color: #fff; }
+  .legenda div { display: flex; align-items: center; margin: 6px 0; }
+  .cor { width: 14px; height: 14px; border-radius: 3px; margin-right: 8px; }
+  canvas { display: block; margin: 0 auto; max-width: 100%; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="titulo">Novo gasto</h1>
+  <div>
+    <button id="btnRelatorios" title="Relatórios">📊</button>
+    <button id="btnConfig" title="Configurações">⚙️</button>
+  </div>
+</header>
+<main>
+
+<!-- TELA 1: NOVO GASTO -->
+<section id="telaGasto" class="tela ativa">
+  <button class="btn btn-voz" id="btnVoz">🎤 Preencher por voz</button>
+  <div id="aviso"></div>
+
+  <label for="grupo">Grupo</label>
+  <select id="grupo"></select>
+
+  <label for="categoria">Categoria</label>
+  <select id="categoria"></select>
+
+  <label for="valor">Valor (R$)</label>
+  <input type="number" id="valor" step="0.01" inputmode="decimal" placeholder="0,00">
+
+  <label for="data">Data</label>
+  <input type="date" id="data">
+
+  <button class="btn btn-foto" id="btnFoto">📷 Adicionar foto do comprovante</button>
+  <input type="file" id="arquivoFoto" accept="image/*" style="display:none">
+  <img id="miniatura" alt="Comprovante">
+
+  <button class="btn btn-salvar" id="btnSalvar">Salvar gasto</button>
+</section>
+
+<!-- TELA 2: CONFIGURAÇÕES -->
+<section id="telaConfig" class="tela">
+  <button class="btn btn-sec" id="voltarConfig">← Voltar</button>
+  <h2>Grupos</h2>
+  <div id="listaGrupos"></div>
+  <button class="btn btn-sec" id="addGrupo">+ Adicionar grupo</button>
+  <h2>Categorias</h2>
+  <div id="listaCategorias"></div>
+  <button class="btn btn-sec" id="addCategoria">+ Adicionar categoria</button>
+  <h2>Backup</h2>
+  <button class="btn btn-sec" id="btnBackup">Exportar backup</button>
+  <button class="btn btn-sec" id="btnRestaurar">Restaurar backup</button>
+  <input type="file" id="arquivoBackup" accept="application/json" style="display:none">
+</section>
+
+<!-- TELA 3: RELATÓRIOS -->
+<section id="telaRelatorios" class="tela">
+  <button class="btn btn-sec" id="voltarRel">← Voltar</button>
+  <div class="chips" id="chipsPeriodo">
+    <button class="chip sel" data-p="mes">Mês atual</button>
+    <button class="chip" data-p="3meses">Últimos 3 meses</button>
+    <button class="chip" data-p="ano">Ano inteiro</button>
+    <button class="chip" data-p="custom">Personalizado</button>
+  </div>
+  <div id="blocoCustom" style="display:none">
+    <label for="dtIni">De</label><input type="date" id="dtIni">
+    <label for="dtFim">Até</label><input type="date" id="dtFim">
+  </div>
+  <div class="chips" id="chipsVisao">
+    <button class="chip sel" data-v="categoria">Por categoria</button>
+    <button class="chip" data-v="grupo">Por grupo</button>
+  </div>
+  <h2 id="totalPeriodo"></h2>
+  <canvas id="pizza" width="300" height="300"></canvas>
+  <div class="legenda" id="legenda"></div>
+</section>
+
+</main>
+<script src="app.js"></script>
+</body>
+</html>
