@@ -66,6 +66,10 @@ footer{position:fixed;bottom:0;left:0;right:0;background:var(--rodape);color:#ff
 <button class="btn sec" id="bBkp">Exportar backup</button>
 <button class="btn sec" id="bRes">Restaurar backup</button>
 <input type="file" id="inBkp" accept="application/json" hidden>
+<h2>Importar CSV</h2>
+<button class="btn sec" id="bImp">Adicionar aos registros atuais</button>
+<button class="btn sec" id="bImpR">Redefinir tudo com o CSV</button>
+<input type="file" id="inCsv" accept=".csv,text/csv,text/plain" hidden>
 </section>
 
 <section id="telaCfg" class="tela">
@@ -84,6 +88,7 @@ footer{position:fixed;bottom:0;left:0;right:0;background:var(--rodape);color:#ff
 <div class="chips" id="chPer"><button class="chip sel" data-v="mes">Mês atual</button><button class="chip" data-v="3meses">Últimos 3 meses</button><button class="chip" data-v="ano">Ano inteiro</button><button class="chip" data-v="custom">Personalizado</button></div>
 <div id="cust" style="display:none"><label for="dtIni">De</label><input type="month" id="dtIni"><label for="dtFim">Até</label><input type="month" id="dtFim"></div>
 <div class="chips" id="chVis"><button class="chip sel" data-v="categoria">Por categoria</button><button class="chip" data-v="grupo">Por grupo</button></div>
+<details id="fQ"></details>
 <h3 id="totalPer"></h3>
 <canvas id="pizza" width="300" height="300"></canvas>
 <div id="legenda"></div>
