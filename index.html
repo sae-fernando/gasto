@@ -1,112 +1,94 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="pt-BR"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#2e7d32">
 <link rel="manifest" href="manifest.json">
 <title>Controle de Gastos</title>
 <style>
-  * { box-sizing: border-box; }
-  body { font-family: Arial, sans-serif; margin: 0; background: #f4f6f4; color: #222; }
-  header { background: #2e7d32; color: #fff; padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; }
-  header h1 { font-size: 20px; margin: 0; }
-  header button { background: transparent; border: 0; color: #fff; font-size: 24px; margin-left: 12px; cursor: pointer; }
-  main { padding: 16px; max-width: 480px; margin: 0 auto; }
-  .tela { display: none; }
-  .tela.ativa { display: block; }
-  label { display: block; margin: 14px 0 6px; font-weight: bold; }
-  select, input[type=number], input[type=date], input[type=text] { width: 100%; padding: 14px; font-size: 16px; border: 1px solid #bbb; border-radius: 10px; background: #fff; }
-  .btn { width: 100%; padding: 16px; font-size: 18px; border: 0; border-radius: 12px; margin-top: 16px; cursor: pointer; }
-  .btn-voz { background: #1565c0; color: #fff; }
-  .btn-foto { background: #eceff1; color: #222; }
-  .btn-salvar { background: #2e7d32; color: #fff; }
-  .btn-sec { background: #eceff1; color: #222; }
-  #miniatura { max-width: 100%; margin-top: 10px; border-radius: 10px; display: none; }
-  #aviso { margin-top: 12px; padding: 10px; border-radius: 8px; display: none; }
-  .item { display: flex; align-items: center; justify-content: space-between; background: #fff; padding: 12px; border-radius: 10px; margin-top: 8px; }
-  .item button { border: 0; background: transparent; font-size: 20px; margin-left: 8px; cursor: pointer; }
-  h2 { margin-top: 24px; }
-  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
-  .chip { padding: 10px 14px; border-radius: 20px; background: #e0e0e0; border: 0; font-size: 14px; cursor: pointer; }
-  .chip.sel { background: #2e7d32; color: #fff; }
-  .legenda div { display: flex; align-items: center; margin: 6px 0; }
-  .cor { width: 14px; height: 14px; border-radius: 3px; margin-right: 8px; }
-  canvas { display: block; margin: 0 auto; max-width: 100%; }
-</style>
-</head>
-<body>
-<header>
-  <h1 id="titulo">Novo gasto</h1>
-  <div>
-    <button id="btnRelatorios" title="Relatórios">📊</button>
-    <button id="btnConfig" title="Configurações">⚙️</button>
-  </div>
-</header>
+*{box-sizing:border-box}body{font-family:Arial,sans-serif;margin:0;background:#f4f6f4;color:#222}
+header{background:#2e7d32;color:#fff;padding:12px 16px;display:flex;align-items:center;justify-content:space-between}
+header h1{font-size:18px;margin:0}header button{background:0;border:0;color:#fff;font-size:22px;margin-left:8px}
+main{padding:16px;max-width:480px;margin:0 auto}.tela{display:none}.tela.ativa{display:block}
+label{display:block;margin:12px 0 6px;font-weight:bold}
+select,input[type=number],input[type=date],input[type=month]{width:100%;padding:13px;font-size:16px;border:1px solid #bbb;border-radius:10px;background:#fff}
+.btn{width:100%;padding:15px;font-size:17px;border:0;border-radius:12px;margin-top:12px}
+.voz{background:#1565c0;color:#fff}.sec{background:#eceff1;color:#222}.ok{background:#2e7d32;color:#fff}
+.dois{display:flex;gap:8px}.dois .btn{flex:1}
+#miniatura{max-width:100%;margin-top:10px;border-radius:10px;display:none}
+#aviso{margin-bottom:10px;padding:10px;border-radius:8px;display:none}
+.item{display:flex;align-items:center;justify-content:space-between;background:#fff;padding:10px;border-radius:10px;margin-top:8px;font-size:14px}
+.item button{border:0;background:0;font-size:20px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.chip{padding:9px 13px;border-radius:20px;background:#ddd;border:0}.chip.sel{background:#2e7d32;color:#fff}
+details{background:#fff;border:1px solid #bbb;border-radius:10px;padding:10px;margin-bottom:8px}
+details label{font-weight:normal;margin:6px 0}
+canvas{display:block;margin:0 auto;max-width:100%}
+.cor{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px}
+</style></head><body>
+<header><h1 id="titulo">Novo gasto</h1><div>
+<button id="bRel" title="Relatórios" aria-label="Relatórios">📊</button>
+<button id="bEd" title="Editar registros" aria-label="Editar registros">📝</button>
+<button id="bCsv" title="Exportar CSV" aria-label="Exportar CSV">📤</button>
+<button id="bCfg" title="Configurações" aria-label="Configurações">⚙️</button></div></header>
 <main>
+<div id="aviso"></div>
 
-<!-- TELA 1: NOVO GASTO -->
 <section id="telaGasto" class="tela ativa">
-  <button class="btn btn-voz" id="btnVoz">🎤 Preencher por voz</button>
-  <div id="aviso"></div>
-
-  <label for="grupo">Grupo</label>
-  <select id="grupo"></select>
-
-  <label for="categoria">Categoria</label>
-  <select id="categoria"></select>
-
-  <label for="valor">Valor (R$)</label>
-  <input type="number" id="valor" step="0.01" inputmode="decimal" placeholder="0,00">
-
-  <label for="data">Data</label>
-  <input type="date" id="data">
-
-  <button class="btn btn-foto" id="btnFoto">📷 Adicionar foto do comprovante</button>
-  <input type="file" id="arquivoFoto" accept="image/*" style="display:none">
-  <img id="miniatura" alt="Comprovante">
-
-  <button class="btn btn-salvar" id="btnSalvar">Salvar gasto</button>
+<button class="btn voz" id="bVoz">🎤 Preencher por voz</button>
+<label for="grupo">Grupo</label><select id="grupo"></select>
+<label for="categoria">Categoria</label><select id="categoria"></select>
+<label for="valor">Valor (R$)</label><input type="number" id="valor" step="0.01" inputmode="decimal" placeholder="0,00">
+<label for="data">Data</label><input type="date" id="data">
+<div class="dois"><button class="btn sec" id="bCam">📷 Tirar foto</button><button class="btn sec" id="bGal">🖼️ Galeria</button></div>
+<input type="file" id="inCam" accept="image/*" capture="environment" hidden>
+<input type="file" id="inGal" accept="image/*" hidden>
+<img id="miniatura" alt="Comprovante">
+<button class="btn ok" id="bSalvar">Salvar gasto</button>
+<button class="btn sec" id="bCancel" style="display:none">Cancelar edição</button>
 </section>
 
-<!-- TELA 2: CONFIGURAÇÕES -->
-<section id="telaConfig" class="tela">
-  <button class="btn btn-sec" id="voltarConfig">← Voltar</button>
-  <h2>Grupos</h2>
-  <div id="listaGrupos"></div>
-  <button class="btn btn-sec" id="addGrupo">+ Adicionar grupo</button>
-  <h2>Categorias</h2>
-  <div id="listaCategorias"></div>
-  <button class="btn btn-sec" id="addCategoria">+ Adicionar categoria</button>
-  <h2>Backup</h2>
-  <button class="btn btn-sec" id="btnBackup">Exportar backup</button>
-  <button class="btn btn-sec" id="btnRestaurar">Restaurar backup</button>
-  <input type="file" id="arquivoBackup" accept="application/json" style="display:none">
+<section id="telaEd" class="tela">
+<button class="btn sec volta">← Voltar</button>
+<div id="listaEd"></div>
 </section>
 
-<!-- TELA 3: RELATÓRIOS -->
-<section id="telaRelatorios" class="tela">
-  <button class="btn btn-sec" id="voltarRel">← Voltar</button>
-  <div class="chips" id="chipsPeriodo">
-    <button class="chip sel" data-p="mes">Mês atual</button>
-    <button class="chip" data-p="3meses">Últimos 3 meses</button>
-    <button class="chip" data-p="ano">Ano inteiro</button>
-    <button class="chip" data-p="custom">Personalizado</button>
-  </div>
-  <div id="blocoCustom" style="display:none">
-    <label for="dtIni">De</label><input type="date" id="dtIni">
-    <label for="dtFim">Até</label><input type="date" id="dtFim">
-  </div>
-  <div class="chips" id="chipsVisao">
-    <button class="chip sel" data-v="categoria">Por categoria</button>
-    <button class="chip" data-v="grupo">Por grupo</button>
-  </div>
-  <h2 id="totalPeriodo"></h2>
-  <canvas id="pizza" width="300" height="300"></canvas>
-  <div class="legenda" id="legenda"></div>
+<section id="telaCsv" class="tela">
+<button class="btn sec volta">← Voltar</button>
+<label for="cDe">De (mês e ano)</label><input type="month" id="cDe">
+<label for="cAte">Até (mês e ano)</label><input type="month" id="cAte">
+<button class="btn ok" id="bExp">Exportar CSV</button>
 </section>
 
+<section id="telaCfg" class="tela">
+<button class="btn sec volta">← Voltar</button>
+<h2>Grupos</h2><div id="lG"></div><button class="btn sec" id="aG">+ Adicionar grupo</button>
+<h2>Categorias</h2><div id="lC"></div><button class="btn sec" id="aC">+ Adicionar categoria</button>
+<h2>Arquivo de dados</h2>
+<p id="stArq"></p>
+<button class="btn sec" id="bArq">Escolher onde salvar o arquivo</button>
+<button class="btn ok" id="bAut" style="display:none">Autorizar gravação</button>
+<h2>Backup completo</h2>
+<button class="btn sec" id="bBkp">Exportar backup</button>
+<button class="btn sec" id="bRes">Restaurar backup</button>
+<input type="file" id="inBkp" accept="application/json" hidden>
+</section>
+
+<section id="telaRel" class="tela">
+<button class="btn sec volta">← Voltar</button>
+<div class="chips" id="chPer"><button class="chip sel" data-v="mes">Mês atual</button><button class="chip" data-v="3meses">Últimos 3 meses</button><button class="chip" data-v="ano">Ano inteiro</button><button class="chip" data-v="custom">Personalizado</button></div>
+<div id="cust" style="display:none"><label for="dtIni">De</label><input type="month" id="dtIni"><label for="dtFim">Até</label><input type="month" id="dtFim"></div>
+<div class="chips" id="chVis"><button class="chip sel" data-v="categoria">Por categoria</button><button class="chip" data-v="grupo">Por grupo</button></div>
+<h3 id="totalPer"></h3>
+<canvas id="pizza" width="300" height="300"></canvas>
+<div id="legenda"></div>
+<h2>Gastos por mês</h2>
+<details id="fG"></details><details id="fC"></details>
+<div class="chips" id="chN"><button class="chip" data-v="3">3 meses</button><button class="chip sel" data-v="6">6 meses</button><button class="chip" data-v="9">9 meses</button><button class="chip" data-v="12">12 meses</button></div>
+<label for="bDe">De</label><input type="month" id="bDe">
+<label for="bAte">Até (máximo 12 meses)</label><input type="month" id="bAte">
+<div class="chips" id="chModo"><button class="chip sel" data-v="mensal">Mês a mês</button><button class="chip" data-v="acum">Acumulado</button></div>
+<h3 id="totBarras"></h3>
+<canvas id="barras" width="320" height="260"></canvas>
+</section>
 </main>
 <script src="app.js"></script>
-</body>
-</html>
+</body></html>

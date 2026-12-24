@@ -1,400 +1,151 @@
-// ===== DADOS GUARDADOS NO CELULAR =====
-const CHAVE = 'controleGastos';
+const $=i=>document.getElementById(i),CH='controleGastos';
+let dados,foto=null,editId=null,hArq=null,pend=false,per='mes',vis='categoria',modo='mensal';
+const ym=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');
+const reais=v=>'R$ '+v.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const hojeISO=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)};
 
-function carregar() {
-  const salvo = localStorage.getItem(CHAVE);
-  if (salvo) return JSON.parse(salvo);
-  return {
-    grupos: ['Michele', 'Marina', 'Fernando', 'Família'],
-    categorias: ['Alimentação', 'Lazer', 'Transporte', 'Saúde', 'Casa', 'Outros'],
-    gastos: []
-  };
-}
+// ===== armazenamento (IndexedDB, bem maior que o anterior) =====
+const idb=new Promise((ok,er)=>{const r=indexedDB.open('gastos',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=er});
+const kv=async(m,k,v)=>{const d=await idb;return new Promise((ok,er)=>{const s=d.transaction('kv',m==='get'?'readonly':'readwrite').objectStore('kv');const q=m==='get'?s.get(k):s.put(v,k);q.onsuccess=()=>ok(q.result);q.onerror=er})};
+async function guardar(){await kv('put','dados',dados);gravarArq()}
 
-function guardar() {
-  localStorage.setItem(CHAVE, JSON.stringify(dados));
-}
+function avisar(t,ok=true){const a=$('aviso');a.textContent=t;a.style.display='block';a.style.background=ok?'#c8e6c9':'#ffcdd2';setTimeout(()=>a.style.display='none',5000)}
+function baixar(b,n){const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 
-let dados = carregar();
-let fotoAtual = null; // imagem em base64
+// ===== arquivo único de dados (cópia viva) =====
+function stArq(){$('stArq').textContent=hArq?(pend?'Falta autorizar a gravação em: ':'Gravando a cada registro em: ')+hArq.name:'Nenhum arquivo escolhido.';$('bAut').style.display=pend?'block':'none'}
+async function gravarArq(){if(!hArq)return;try{
+ if(await hArq.queryPermission({mode:'readwrite'})!=='granted'){pend=true;stArq();return}
+ const w=await hArq.createWritable();await w.write(JSON.stringify({...dados,gastos:dados.gastos.map(({foto,...g})=>g)}));await w.close();pend=false;stArq()
+}catch(e){avisar('Não consegui gravar o arquivo: '+e.message,false)}}
+$('bAut').onclick=async()=>{try{await hArq.requestPermission({mode:'readwrite'});await gravarArq()}catch(e){avisar(e.message,false)}};
+$('bArq').onclick=async()=>{
+ if(!window.showSaveFilePicker)return avisar('Este navegador não permite escolher a pasta. Use o backup.',false);
+ const tipo=[{description:'JSON',accept:{'application/json':['.json']}}];
+ try{hArq=await showSaveFilePicker({suggestedName:'gastos-dados.json',types:tipo})}
+ catch(e){if(e.name==='AbortError')return;try{[hArq]=await showOpenFilePicker({types:tipo});avisar('Escolha um arquivo .json que já exista.')}catch(e2){return avisar('Não deu certo: '+e2.message,false)}}
+ await kv('put','arq',hArq);await gravarArq()};
 
-const $ = (id) => document.getElementById(id);
+// ===== telas =====
+const tela=(id,t)=>{document.querySelectorAll('.tela').forEach(s=>s.classList.remove('ativa'));$(id).classList.add('ativa');$('titulo').textContent=t};
+function limpar(){editId=null;foto=null;$('valor').value='';$('data').value=hojeISO();$('miniatura').style.display='none';$('bSalvar').textContent='Salvar gasto';$('bCancel').style.display='none'}
+const irGasto=()=>{if(editId)limpar();tela('telaGasto','Novo gasto')};
+document.querySelectorAll('.volta').forEach(b=>b.onclick=irGasto);
+$('bCancel').onclick=irGasto;
+$('bEd').onclick=()=>{listaEd();tela('telaEd','Editar registros')};
+$('bCfg').onclick=()=>{cfg();stArq();tela('telaCfg','Configurações')};
+$('bCsv').onclick=()=>{if(!$('cDe').value)$('cDe').value=new Date().getFullYear()+'-01';if(!$('cAte').value)$('cAte').value=ym(new Date());tela('telaCsv','Exportar CSV')};
+$('bRel').onclick=()=>{filtro('fG','grupos');filtro('fC','categorias');if(!$('bDe').value)defN(6);tela('telaRel','Relatórios');pizza();barras()};
 
-// ===== TROCA DE TELAS =====
-function mostrarTela(id, titulo) {
-  document.querySelectorAll('.tela').forEach(t => t.classList.remove('ativa'));
-  $(id).classList.add('ativa');
-  $('titulo').textContent = titulo;
-}
+function listas(){const g=$('grupo').value,c=$('categoria').value;
+ $('grupo').innerHTML=dados.grupos.map(x=>`<option>${x}</option>`).join('');
+ $('categoria').innerHTML=dados.categorias.map(x=>`<option>${x}</option>`).join('');
+ if(dados.grupos.includes(g))$('grupo').value=g;if(dados.categorias.includes(c))$('categoria').value=c}
 
-function irParaGasto() { mostrarTela('telaGasto', 'Novo gasto'); }
-function irParaConfig() { desenharConfig(); mostrarTela('telaConfig', 'Configurações'); }
-function irParaRelatorios() { mostrarTela('telaRelatorios', 'Relatórios'); desenharRelatorio(); }
+// ===== foto (câmera na hora ou galeria, reduzida para economizar espaço) =====
+const mostrarFoto=()=>{$('miniatura').src=foto;$('miniatura').style.display='block'};
+function lerFoto(f){if(!f)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,1280/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);foto=c.toDataURL('image/jpeg',.7);mostrarFoto()};im.src=r.result};r.readAsDataURL(f)}
+$('bCam').onclick=()=>$('inCam').click();$('bGal').onclick=()=>$('inGal').click();
+$('inCam').onchange=e=>{lerFoto(e.target.files[0]);e.target.value=''};
+$('inGal').onchange=e=>{lerFoto(e.target.files[0]);e.target.value=''};
 
-$('btnConfig').onclick = irParaConfig;
-$('btnRelatorios').onclick = irParaRelatorios;
-$('voltarConfig').onclick = irParaGasto;
-$('voltarRel').onclick = irParaGasto;
+// ===== salvar / editar =====
+$('bSalvar').onclick=async()=>{const v=parseFloat($('valor').value);
+ if(!v||v<=0)return avisar('Informe um valor válido.',false);if(!$('data').value)return avisar('Informe a data.',false);
+ const r={id:editId||Date.now(),grupo:$('grupo').value,categoria:$('categoria').value,valor:v,data:$('data').value,foto};
+ const ed=!!editId;if(ed)dados.gastos=dados.gastos.map(g=>g.id===editId?r:g);else dados.gastos.push(r);
+ await guardar();limpar();avisar(ed?'Alterações salvas!':'Gasto salvo!');if(ed){listaEd();tela('telaEd','Editar registros')}};
+function editar(g){editId=g.id;$('grupo').value=g.grupo;$('categoria').value=g.categoria;$('valor').value=g.valor;$('data').value=g.data;foto=g.foto||null;
+ if(foto)mostrarFoto();else $('miniatura').style.display='none';$('bSalvar').textContent='Salvar alterações';$('bCancel').style.display='block';tela('telaGasto','Editar gasto')}
+function listaEd(){const d=$('listaEd');d.innerHTML=dados.gastos.length?'':'<p>Nenhum registro ainda.</p>';
+ [...dados.gastos].sort((a,b)=>a.data<b.data?1:-1).forEach(g=>{const l=document.createElement('div');l.className='item';
+  l.innerHTML=`<span>${g.data.split('-').reverse().join('/')}<br>${g.grupo} - ${g.categoria}<br><b>${reais(g.valor)}</b>${g.foto?' 📷':''}</span><span><button>✏️</button><button>🗑️</button></span>`;
+  const [e,x]=l.querySelectorAll('button');e.onclick=()=>editar(g);
+  x.onclick=async()=>{if(confirm('Apagar este registro?')){dados.gastos=dados.gastos.filter(k=>k.id!==g.id);await guardar();listaEd()}};d.append(l)})}
 
-// ===== PREENCHER AS LISTAS =====
-function preencherListas() {
-  const gSel = $('grupo').value;
-  const cSel = $('categoria').value;
-  $('grupo').innerHTML = dados.grupos.map(g => `<option>${g}</option>`).join('');
-  $('categoria').innerHTML = dados.categorias.map(c => `<option>${c}</option>`).join('');
-  if (dados.grupos.includes(gSel)) $('grupo').value = gSel;
-  if (dados.categorias.includes(cSel)) $('categoria').value = cSel;
-}
+// ===== configurações: grupos e categorias =====
+function cfg(){lista('grupos','lG','grupo');lista('categorias','lC','categoria')}
+function lista(ch,id,campo){const d=$(id);d.innerHTML='';dados[ch].forEach((n,i)=>{const l=document.createElement('div');l.className='item';
+ l.innerHTML=`<span></span><span><button>✏️</button><button>🗑️</button></span>`;l.firstChild.textContent=n;const [e,x]=l.querySelectorAll('button');
+ e.onclick=async()=>{const v=(prompt('Novo nome:',n)||'').trim();if(!v||v===n)return;dados[ch][i]=v;dados.gastos.forEach(g=>{if(g[campo]===n)g[campo]=v});await guardar();listas();cfg()};
+ x.onclick=async()=>{if(!confirm(dados.gastos.some(g=>g[campo]===n)?`"${n}" tem gastos registrados. Eles continuam salvos. Apagar mesmo?`:`Apagar "${n}"?`))return;dados[ch].splice(i,1);await guardar();listas();cfg()};d.append(l)})}
+async function add(ch){const v=(prompt('Nome:')||'').trim();if(!v)return;if(dados[ch].includes(v))return alert('Esse nome já existe.');dados[ch].push(v);await guardar();listas();cfg()}
+$('aG').onclick=()=>add('grupos');$('aC').onclick=()=>add('categorias');
 
-function hojeISO() {
-  const d = new Date();
-  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
-  return d.toISOString().slice(0, 10);
-}
+// ===== exportar CSV =====
+$('bExp').onclick=async()=>{const a=$('cDe').value,b=$('cAte').value;if(!a||!b||a>b)return avisar('Confira o período.',false);
+ const l=dados.gastos.filter(g=>g.data.slice(0,7)>=a&&g.data.slice(0,7)<=b).sort((x,y)=>x.data<y.data?-1:1);
+ const csv='\ufeffdata;grupo;categoria;valor\n'+l.map(g=>[g.data,g.grupo,g.categoria,g.valor.toFixed(2).replace('.',',')].join(';')).join('\n');
+ const blob=new Blob([csv],{type:'text/csv'}),nome=hojeISO()+'.csv';
+ try{if(window.showSaveFilePicker){const h=await showSaveFilePicker({suggestedName:nome,types:[{description:'CSV',accept:{'text/csv':['.csv']}}]});const w=await h.createWritable();await w.write(blob);await w.close()}else baixar(blob,nome);avisar(`Exportados ${l.length} registros.`)}
+ catch(e){if(e.name!=='AbortError'){baixar(blob,nome);avisar('Salvei na pasta Downloads.')}}};
 
-// ===== FOTO DO COMPROVANTE =====
-$('btnFoto').onclick = () => $('arquivoFoto').click();
+// ===== relatórios: pizza =====
+const COR=['#2e7d32','#1565c0','#f9a825','#c62828','#6a1b9a','#00838f','#ef6c00','#5d4037','#455a64'];
+function pizza(){const h=new Date(),a=ym(h),y=h.getFullYear();
+ const [i,f]=per==='mes'?[a,a]:per==='3meses'?[ym(new Date(y,h.getMonth()-2,1)),a]:per==='ano'?[y+'-01',y+'-12']:[$('dtIni').value||'0000-00',$('dtFim').value||'9999-99'];
+ const s={};dados.gastos.forEach(g=>{const k=g.data.slice(0,7);if(k>=i&&k<=f)s[g[vis]]=(s[g[vis]]||0)+g.valor});
+ const tot=Object.values(s).reduce((p,q)=>p+q,0),x=$('pizza').getContext('2d'),L=$('legenda');
+ x.clearRect(0,0,300,300);L.innerHTML='';$('totalPer').textContent='Total: '+reais(tot);if(!tot){L.textContent='Nenhum gasto neste período.';return}
+ let ang=-Math.PI/2;Object.entries(s).sort((p,q)=>q[1]-p[1]).forEach(([n,v],k)=>{const fa=v/tot*2*Math.PI;
+  x.beginPath();x.moveTo(150,150);x.arc(150,150,140,ang,ang+fa);x.fillStyle=COR[k%9];x.fill();ang+=fa;
+  L.innerHTML+=`<div><span class="cor" style="background:${COR[k%9]}"></span>${n}: ${reais(v)} (${Math.round(v/tot*100)}%)</div>`})}
 
-$('arquivoFoto').onchange = (e) => {
-  const arquivo = e.target.files[0];
-  if (!arquivo) return;
-  const leitor = new FileReader();
-  leitor.onload = () => {
-    fotoAtual = leitor.result;
-    $('miniatura').src = fotoAtual;
-    $('miniatura').style.display = 'block';
-  };
-  leitor.readAsDataURL(arquivo);
-};
+// ===== relatórios: barras por mês =====
+function defN(n){const h=new Date();$('bAte').value=ym(h);$('bDe').value=ym(new Date(h.getFullYear(),h.getMonth()-n+1,1))}
+function meses(){let [y,m]=$('bDe').value.split('-').map(Number);const fim=$('bAte').value,r=[];
+ while(r.length<12){const k=y+'-'+String(m).padStart(2,'0');if(k>fim)break;r.push(k);if(++m>12){m=1;y++}}return r}
+function filtro(id,ch){const d=$(id),ant=d.dataset.ok?[...d.querySelectorAll('input:not([data-t])')].filter(x=>!x.checked).map(x=>x.value):[];
+ d.dataset.ok=1;d.innerHTML=`<summary>${ch==='grupos'?'Grupos':'Categorias'}</summary><label><input type="checkbox" data-t="1"> Todos</label>`+dados[ch].map(n=>`<label><input type="checkbox" value="${n}"> ${n}</label>`).join('');
+ const c=[...d.querySelectorAll('input:not([data-t])')];c.forEach(x=>x.checked=!ant.includes(x.value));d.querySelector('[data-t]').checked=c.every(x=>x.checked);
+ d.onchange=e=>{if(e.target.dataset.t)c.forEach(x=>x.checked=e.target.checked);else d.querySelector('[data-t]').checked=c.every(x=>x.checked);barras()}}
+const marc=id=>[...$(id).querySelectorAll('input:not([data-t]):checked')].map(x=>x.value);
+function barras(){const ms=meses(),G=marc('fG'),C=marc('fC'),tg=G.length===dados.grupos.length,tc=C.length===dados.categorias.length,s=ms.map(()=>0);
+ dados.gastos.forEach(g=>{const i=ms.indexOf(g.data.slice(0,7));if(i>=0&&(tg||G.includes(g.grupo))&&(tc||C.includes(g.categoria)))s[i]+=g.valor});
+ if(modo==='acum')for(let i=1;i<s.length;i++)s[i]+=s[i-1];
+ const c=$('barras'),x=c.getContext('2d'),W=c.width,H=c.height,mx=Math.max(...s,1),bw=(W-30)/Math.max(s.length,1);
+ x.clearRect(0,0,W,H);x.font='11px Arial';x.textAlign='center';
+ s.forEach((v,i)=>{const h=v/mx*(H-60),px=20+i*bw;x.fillStyle='#2e7d32';x.fillRect(px+4,H-30-h,bw-8,h);x.fillStyle='#222';x.fillText(Math.round(v),px+bw/2,H-34-h);x.fillText(ms[i].slice(5)+'/'+ms[i].slice(2,4),px+bw/2,H-12)});
+ $('totBarras').textContent='Total: '+reais(s.length?(modo==='acum'?s[s.length-1]:s.reduce((p,q)=>p+q,0)):0)}
+function chips(id,fn){document.querySelectorAll('#'+id+' .chip').forEach(c=>c.onclick=()=>{document.querySelectorAll('#'+id+' .chip').forEach(x=>x.classList.remove('sel'));c.classList.add('sel');fn(c.dataset.v)})}
+chips('chPer',v=>{per=v;$('cust').style.display=v==='custom'?'block':'none';pizza()});
+chips('chVis',v=>{vis=v;pizza()});
+chips('chN',v=>{defN(+v);barras()});
+chips('chModo',v=>{modo=v;barras()});
+$('dtIni').onchange=$('dtFim').onchange=pizza;
+$('bDe').onchange=$('bAte').onchange=()=>{const m=meses();if(m.length===12&&$('bAte').value>m[11])$('bDe').value=(()=>{let [y,n]=$('bAte').value.split('-').map(Number);n-=11;if(n<1){n+=12;y--}return y+'-'+String(n).padStart(2,'0')})();barras()};
 
-// ===== AVISO NA TELA =====
-function avisar(texto, ok = true) {
-  const a = $('aviso');
-  a.textContent = texto;
-  a.style.display = 'block';
-  a.style.background = ok ? '#c8e6c9' : '#ffcdd2';
-  setTimeout(() => { a.style.display = 'none'; }, 4000);
-}
+// ===== backup completo =====
+$('bBkp').onclick=()=>baixar(new Blob([JSON.stringify(dados)],{type:'application/json'}),'backup-gastos-'+hojeISO()+'.json');
+$('bRes').onclick=()=>$('inBkp').click();
+$('inBkp').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=async()=>{try{const l=JSON.parse(r.result);if(!l.grupos||!l.categorias||!l.gastos)throw 0;
+ if(!confirm('Isso substitui todos os dados atuais pelos do backup. Continuar?'))return;dados=l;await guardar();listas();cfg();alert('Backup restaurado!')}catch(x){alert('Arquivo de backup inválido.')}};r.readAsText(f);e.target.value=''};
 
-// ===== SALVAR GASTO =====
-$('btnSalvar').onclick = () => {
-  const valor = parseFloat($('valor').value);
-  if (!valor || valor <= 0) { avisar('Informe um valor válido.', false); return; }
-  if (!$('data').value) { avisar('Informe a data.', false); return; }
+// ===== comando de voz =====
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const sa=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+const acha=(l,t)=>{t=sa(t).trim();return l.find(i=>sa(i)===t)||l.find(i=>t.includes(sa(i))||sa(i).includes(t))};
+const NUM={um:1,uma:1,dois:2,duas:2,tres:3,quatro:4,cinco:5,seis:6,sete:7,oito:8,nove:9,dez:10,onze:11,doze:12,treze:13,quatorze:14,quinze:15,dezesseis:16,dezessete:17,dezoito:18,dezenove:19,vinte:20,trinta:30,quarenta:40,cinquenta:50,sessenta:60,setenta:70,oitenta:80,noventa:90,cem:100,cento:100,duzentos:200,trezentos:300,quatrocentos:400,quinhentos:500,seiscentos:600,setecentos:700,oitocentos:800,novecentos:900};
+function lerValor(t){t=sa(t);const m=t.match(/\d+([.,]\d+)?/);if(m)return parseFloat(m[0].replace(',','.'));let s=0,ok=0;t.split(/\s+/).forEach(p=>{if(p==='mil'){s=(s||1)*1000;ok=1}else if(NUM[p]){s+=NUM[p];ok=1}});return ok?s:null}
+const MES={janeiro:1,fevereiro:2,marco:3,abril:4,maio:5,junho:6,julho:7,agosto:8,setembro:9,outubro:10,novembro:11,dezembro:12};
+function lerData(t){t=sa(t);const dd=n=>{const d=new Date();d.setDate(d.getDate()-n);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)};
+ if(t.includes('anteontem'))return dd(2);if(t.includes('ontem'))return dd(1);if(t.includes('hoje'))return dd(0);
+ const a=new Date().getFullYear(),p=n=>String(n).padStart(2,'0');let m=t.match(/(\d{1,2})[\/\-.](\d{1,2})(?:[\/\-.](\d{2,4}))?/);
+ if(m){let y=m[3]?+m[3]:a;if(y<100)y+=2000;return `${y}-${p(m[2])}-${p(m[1])}`}
+ m=t.match(/(\d{1,2})\s*(?:de\s+)?([a-z]+)(?:\s+de\s+(\d{4}))?/);return m&&MES[m[2]]?`${m[3]||a}-${p(MES[m[2]])}-${p(m[1])}`:null}
+function falar(f){const t=sa(f),ps=['grupo','categoria','valor','data'].map(c=>({c,i:t.indexOf(c)})).filter(x=>x.i>=0).sort((a,b)=>a.i-b.i);
+ if(!ps.length)return avisar('Não entendi. Diga: categoria alimentação, grupo família, valor 50, data hoje.',false);
+ const bad=[];ps.forEach((p,k)=>{const s=t.slice(p.i+p.c.length,k+1<ps.length?ps[k+1].i:t.length).trim();
+  const r=p.c==='grupo'?acha(dados.grupos,s):p.c==='categoria'?acha(dados.categorias,s):p.c==='valor'?lerValor(s):lerData(s);if(r)$(p.c).value=r;else bad.push(p.c)});
+ avisar(bad.length?'Não entendi: '+bad.join(', ')+'. Confira os campos.':'Preenchido. Confira e toque em Salvar.',!bad.length)}
+$('bVoz').onclick=()=>{if(!SR)return avisar('Este navegador não aceita voz. Use o Chrome.',false);const r=new SR();r.lang='pt-BR';
+ r.onstart=()=>$('bVoz').textContent='🎤 Ouvindo...';r.onend=()=>$('bVoz').textContent='🎤 Preencher por voz';
+ r.onerror=()=>avisar('Não consegui ouvir. Verifique a permissão do microfone.',false);r.onresult=e=>falar(e.results[0][0].transcript);r.start()};
 
-  dados.gastos.push({
-    id: Date.now(),
-    grupo: $('grupo').value,
-    categoria: $('categoria').value,
-    valor: valor,
-    data: $('data').value,
-    foto: fotoAtual
-  });
-  guardar();
-
-  $('valor').value = '';
-  fotoAtual = null;
-  $('miniatura').style.display = 'none';
-  $('arquivoFoto').value = '';
-  avisar('Gasto salvo!');
-};
-
-// ===== CONFIGURAÇÕES: GRUPOS E CATEGORIAS =====
-function desenharLista(chave, idDiv) {
-  const div = $(idDiv);
-  div.innerHTML = '';
-  dados[chave].forEach((nome, i) => {
-    const linha = document.createElement('div');
-    linha.className = 'item';
-    const span = document.createElement('span');
-    span.textContent = nome;
-    const acoes = document.createElement('div');
-
-    const editar = document.createElement('button');
-    editar.textContent = '✏️';
-    editar.onclick = () => renomear(chave, i);
-
-    const apagar = document.createElement('button');
-    apagar.textContent = '🗑️';
-    apagar.onclick = () => remover(chave, i);
-
-    acoes.append(editar, apagar);
-    linha.append(span, acoes);
-    div.append(linha);
-  });
-}
-
-function desenharConfig() {
-  desenharLista('grupos', 'listaGrupos');
-  desenharLista('categorias', 'listaCategorias');
-}
-
-function campoDoGasto(chave) {
-  return chave === 'grupos' ? 'grupo' : 'categoria';
-}
-
-function renomear(chave, i) {
-  const antigo = dados[chave][i];
-  const novo = prompt('Novo nome:', antigo);
-  if (!novo || !novo.trim() || novo.trim() === antigo) return;
-  const nome = novo.trim();
-  dados[chave][i] = nome;
-  // atualiza também os gastos já registrados
-  const campo = campoDoGasto(chave);
-  dados.gastos.forEach(g => { if (g[campo] === antigo) g[campo] = nome; });
-  guardar(); preencherListas(); desenharConfig();
-}
-
-function remover(chave, i) {
-  const nome = dados[chave][i];
-  const campo = campoDoGasto(chave);
-  const emUso = dados.gastos.some(g => g[campo] === nome);
-  const aviso = emUso
-    ? `"${nome}" já tem gastos registrados. Eles continuam salvos, mas o nome some das listas. Apagar mesmo?`
-    : `Apagar "${nome}"?`;
-  if (!confirm(aviso)) return;
-  dados[chave].splice(i, 1);
-  guardar(); preencherListas(); desenharConfig();
-}
-
-function adicionar(chave) {
-  const novo = prompt('Nome:');
-  if (!novo || !novo.trim()) return;
-  const nome = novo.trim();
-  if (dados[chave].includes(nome)) { alert('Esse nome já existe.'); return; }
-  dados[chave].push(nome);
-  guardar(); preencherListas(); desenharConfig();
-}
-
-$('addGrupo').onclick = () => adicionar('grupos');
-$('addCategoria').onclick = () => adicionar('categorias');
-
-// ===== INÍCIO =====
-$('data').value = hojeISO();
-preencherListas();
-
-// (A Parte 3 continua daqui: voz, relatórios e backup)
-
-// ===== COMANDO DE VOZ =====
-const Reconhecimento = window.SpeechRecognition || window.webkitSpeechRecognition;
-
-function semAcento(t) {
-  return t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-}
-
-function acharOpcao(lista, texto) {
-  const t = semAcento(texto).trim();
-  return lista.find(item => semAcento(item) === t)
-      || lista.find(item => t.includes(semAcento(item)) || semAcento(item).includes(t));
-}
-
-const NUMEROS = { zero:0, um:1, uma:1, dois:2, duas:2, tres:3, quatro:4, cinco:5, seis:6, sete:7, oito:8, nove:9, dez:10,
-  onze:11, doze:12, treze:13, quatorze:14, quinze:15, dezesseis:16, dezessete:17, dezoito:18, dezenove:19,
-  vinte:20, trinta:30, quarenta:40, cinquenta:50, sessenta:60, setenta:70, oitenta:80, noventa:90,
-  cem:100, cento:100, duzentos:200, trezentos:300, quatrocentos:400, quinhentos:500, seiscentos:600,
-  setecentos:700, oitocentos:800, novecentos:900 };
-
-function lerValor(texto) {
-  let t = semAcento(texto).replace('reais', '').replace('real', '').trim();
-  // número em dígitos, com vírgula ou ponto
-  const m = t.match(/\d+([.,]\d+)?/);
-  if (m) return parseFloat(m[0].replace(',', '.'));
-  // número por extenso, ex.: cinquenta e cinco, cento e vinte
-  let total = 0, achou = false;
-  t.split(/\s+/).forEach(p => {
-    if (p === 'mil') { total = (total || 1) * 1000; achou = true; }
-    else if (NUMEROS[p] !== undefined) { total += NUMEROS[p]; achou = true; }
-  });
-  return achou ? total : null;
-}
-
-const MESES = { janeiro:1, fevereiro:2, marco:3, abril:4, maio:5, junho:6, julho:7, agosto:8,
-  setembro:9, outubro:10, novembro:11, dezembro:12 };
-
-function lerData(texto) {
-  const t = semAcento(texto).trim();
-  const hoje = new Date();
-  const iso = (d) => { d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
-  if (t.includes('hoje')) return iso(new Date());
-  if (t.includes('anteontem')) { const d = new Date(); d.setDate(d.getDate() - 2); return iso(d); }
-  if (t.includes('ontem')) { const d = new Date(); d.setDate(d.getDate() - 1); return iso(d); }
-  // formato dia/mês ou dia/mês/ano
-  let m = t.match(/(\d{1,2})[\/\-.](\d{1,2})(?:[\/\-.](\d{2,4}))?/);
-  if (m) {
-    let ano = m[3] ? parseInt(m[3]) : hoje.getFullYear();
-    if (ano < 100) ano += 2000;
-    return `${ano}-${String(m[2]).padStart(2, '0')}-${String(m[1]).padStart(2, '0')}`;
-  }
-  // formato "15 de março"
-  m = t.match(/(\d{1,2})\s*(?:de\s+)?([a-z]+)(?:\s+de\s+(\d{4}))?/);
-  if (m && MESES[m[2]]) {
-    const ano = m[3] ? parseInt(m[3]) : hoje.getFullYear();
-    return `${ano}-${String(MESES[m[2]]).padStart(2, '0')}-${String(m[1]).padStart(2, '0')}`;
-  }
-  return null;
-}
-
-function processarFala(fala) {
-  const t = semAcento(fala);
-  const chaves = ['grupo', 'categoria', 'valor', 'data'];
-  // acha onde cada palavra-chave aparece na frase
-  const posicoes = chaves
-    .map(c => ({ c, i: t.indexOf(c) }))
-    .filter(x => x.i >= 0)
-    .sort((a, b) => a.i - b.i);
-
-  if (posicoes.length === 0) {
-    avisar('Não entendi. Diga por exemplo: categoria alimentação, grupo família, valor 50, data hoje.', false);
-    return;
-  }
-
-  const feitos = [], falhas = [];
-  posicoes.forEach((p, k) => {
-    const inicio = p.i + p.c.length;
-    const fim = k + 1 < posicoes.length ? posicoes[k + 1].i : t.length;
-    const trecho = t.slice(inicio, fim).trim();
-    if (p.c === 'grupo') {
-      const r = acharOpcao(dados.grupos, trecho);
-      if (r) { $('grupo').value = r; feitos.push('grupo'); } else falhas.push('grupo');
-    } else if (p.c === 'categoria') {
-      const r = acharOpcao(dados.categorias, trecho);
-      if (r) { $('categoria').value = r; feitos.push('categoria'); } else falhas.push('categoria');
-    } else if (p.c === 'valor') {
-      const v = lerValor(trecho);
-      if (v) { $('valor').value = v; feitos.push('valor'); } else falhas.push('valor');
-    } else if (p.c === 'data') {
-      const d = lerData(trecho);
-      if (d) { $('data').value = d; feitos.push('data'); } else falhas.push('data');
-    }
-  });
-
-  if (falhas.length) avisar('Não consegui entender: ' + falhas.join(', ') + '. Confira os campos.', false);
-  else avisar('Preenchido: ' + feitos.join(', ') + '. Confira e toque em Salvar.');
-}
-
-$('btnVoz').onclick = () => {
-  if (!Reconhecimento) { avisar('Este navegador não aceita comando de voz. Use o Chrome.', false); return; }
-  const rec = new Reconhecimento();
-  rec.lang = 'pt-BR';
-  rec.interimResults = false;
-  rec.onstart = () => { $('btnVoz').textContent = '🎤 Ouvindo...'; };
-  rec.onend = () => { $('btnVoz').textContent = '🎤 Preencher por voz'; };
-  rec.onerror = () => avisar('Não consegui ouvir. Verifique a permissão do microfone.', false);
-  rec.onresult = (e) => processarFala(e.results[0][0].transcript);
-  rec.start();
-};
-
-// ===== RELATÓRIOS =====
-const CORES = ['#2e7d32', '#1565c0', '#f9a825', '#c62828', '#6a1b9a', '#00838f', '#ef6c00', '#5d4037', '#455a64'];
-let periodo = 'mes';
-let visao = 'categoria';
-
-function intervaloPeriodo() {
-  const hoje = new Date();
-  const iso = (d) => { const x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 10); };
-  if (periodo === 'mes') return [iso(new Date(hoje.getFullYear(), hoje.getMonth(), 1)), iso(new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0))];
-  if (periodo === '3meses') return [iso(new Date(hoje.getFullYear(), hoje.getMonth() - 2, 1)), iso(new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0))];
-  if (periodo === 'ano') return [`${hoje.getFullYear()}-01-01`, `${hoje.getFullYear()}-12-31`];
-  return [$('dtIni').value || '0000-01-01', $('dtFim').value || '9999-12-31'];
-}
-
-function formatarReais(v) {
-  return 'R$ ' + v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
-
-function desenharRelatorio() {
-  const [ini, fim] = intervaloPeriodo();
-  const gastos = dados.gastos.filter(g => g.data >= ini && g.data <= fim);
-  const somas = {};
-  gastos.forEach(g => { somas[g[visao]] = (somas[g[visao]] || 0) + g.valor; });
-  const total = Object.values(somas).reduce((a, b) => a + b, 0);
-
-  $('totalPeriodo').textContent = 'Total: ' + formatarReais(total);
-
-  const canvas = $('pizza');
-  const ctx = canvas.getContext('2d');
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  const legenda = $('legenda');
-  legenda.innerHTML = '';
-
-  const itens = Object.entries(somas).sort((a, b) => b[1] - a[1]);
-  if (total === 0) { legenda.textContent = 'Nenhum gasto neste período.'; return; }
-
-  let ang = -Math.PI / 2;
-  itens.forEach(([nome, valor], i) => {
-    const fatia = (valor / total) * Math.PI * 2;
-    ctx.beginPath();
-    ctx.moveTo(150, 150);
-    ctx.arc(150, 150, 140, ang, ang + fatia);
-    ctx.closePath();
-    ctx.fillStyle = CORES[i % CORES.length];
-    ctx.fill();
-    ang += fatia;
-
-    const linha = document.createElement('div');
-    const cor = document.createElement('span');
-    cor.className = 'cor';
-    cor.style.background = CORES[i % CORES.length];
-    const pct = Math.round((valor / total) * 100);
-    linha.append(cor, `${nome}: ${formatarReais(valor)} (${pct}%)`);
-    legenda.append(linha);
-  });
-}
-
-document.querySelectorAll('#chipsPeriodo .chip').forEach(chip => {
-  chip.onclick = () => {
-    document.querySelectorAll('#chipsPeriodo .chip').forEach(c => c.classList.remove('sel'));
-    chip.classList.add('sel');
-    periodo = chip.dataset.p;
-    $('blocoCustom').style.display = periodo === 'custom' ? 'block' : 'none';
-    desenharRelatorio();
-  };
-});
-
-document.querySelectorAll('#chipsVisao .chip').forEach(chip => {
-  chip.onclick = () => {
-    document.querySelectorAll('#chipsVisao .chip').forEach(c => c.classList.remove('sel'));
-    chip.classList.add('sel');
-    visao = chip.dataset.v;
-    desenharRelatorio();
-  };
-});
-
-$('dtIni').onchange = desenharRelatorio;
-$('dtFim').onchange = desenharRelatorio;
-
-// ===== BACKUP =====
-$('btnBackup').onclick = () => {
-  const blob = new Blob([JSON.stringify(dados)], { type: 'application/json' });
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(blob);
-  link.download = 'backup-gastos-' + hojeISO() + '.json';
-  link.click();
-  URL.revokeObjectURL(link.href);
-};
-
-$('btnRestaurar').onclick = () => $('arquivoBackup').click();
-
-$('arquivoBackup').onchange = (e) => {
-  const arquivo = e.target.files[0];
-  if (!arquivo) return;
-  const leitor = new FileReader();
-  leitor.onload = () => {
-    try {
-      const lido = JSON.parse(leitor.result);
-      if (!lido.grupos || !lido.categorias || !lido.gastos) throw new Error('formato');
-      if (!confirm('Isso substitui todos os dados atuais pelos do backup. Continuar?')) return;
-      dados = lido;
-      guardar(); preencherListas(); desenharConfig();
-      alert('Backup restaurado!');
-    } catch (erro) {
-      alert('Arquivo de backup inválido.');
-    }
-  };
-  leitor.readAsText(arquivo);
-};
-
-// ===== SERVICE WORKER (para funcionar como app) =====
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js');
-}
+// ===== início =====
+(async()=>{dados=await kv('get','dados');
+ if(!dados){const s=localStorage.getItem(CH);dados=s?JSON.parse(s):{grupos:['Michele','Marina','Fernando','Família'],categorias:['Alimentação','Lazer','Transporte','Saúde','Casa','Outros'],gastos:[]};await kv('put','dados',dados)}
+ hArq=(await kv('get','arq'))||null;$('data').value=hojeISO();listas();stArq();
+ if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
+ if(hArq)gravarArq()})();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
