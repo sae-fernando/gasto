@@ -7,24 +7,10 @@ const hojeISO=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneO
 // ===== armazenamento (IndexedDB, bem maior que o anterior) =====
 const idb=new Promise((ok,er)=>{const r=indexedDB.open('gastos',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=er});
 const kv=async(m,k,v)=>{const d=await idb;return new Promise((ok,er)=>{const s=d.transaction('kv',m==='get'?'readonly':'readwrite').objectStore('kv');const q=m==='get'?s.get(k):s.put(v,k);q.onsuccess=()=>ok(q.result);q.onerror=er})};
-async function guardar(){await kv('put','dados',dados);gravarArq()}
+async function guardar(){await kv('put','dados',dados)}
 
 function avisar(t,ok=true){const a=$('aviso');a.textContent=t;a.style.display='block';a.style.background=ok?'#c8e6c9':'#ffcdd2';setTimeout(()=>a.style.display='none',5000)}
 function baixar(b,n){const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
-
-// ===== arquivo único de dados (cópia viva) =====
-function stArq(){$('stArq').textContent=hArq?(pend?'Falta autorizar a gravação em: ':'Gravando a cada registro em: ')+hArq.name:'Nenhum arquivo escolhido.';$('bAut').style.display=pend?'block':'none'}
-async function gravarArq(){if(!hArq)return;try{
- if(await hArq.queryPermission({mode:'readwrite'})!=='granted'){pend=true;stArq();return}
- const w=await hArq.createWritable();await w.write(JSON.stringify({...dados,gastos:dados.gastos.map(({foto,...g})=>g)}));await w.close();pend=false;stArq()
-}catch(e){avisar('Não consegui gravar o arquivo: '+e.message,false)}}
-$('bAut').onclick=async()=>{try{await hArq.requestPermission({mode:'readwrite'});await gravarArq()}catch(e){avisar(e.message,false)}};
-$('bArq').onclick=async()=>{
- if(!window.showSaveFilePicker)return avisar('Este navegador não permite escolher a pasta. Use o backup.',false);
- const tipo=[{description:'JSON',accept:{'application/json':['.json']}}];
- try{hArq=await showSaveFilePicker({suggestedName:'gastos-dados.json',types:tipo})}
- catch(e){if(e.name==='AbortError')return;try{[hArq]=await showOpenFilePicker({types:tipo});avisar('Escolha um arquivo .json que já exista.')}catch(e2){return avisar('Não deu certo: '+e2.message,false)}}
- await kv('put','arq',hArq);await gravarArq()};
 
 // ===== telas =====
 const tela=(id,t)=>{document.querySelectorAll('.tela').forEach(s=>s.classList.remove('ativa'));$(id).classList.add('ativa');$('titulo').textContent=t};
@@ -33,7 +19,7 @@ const irGasto=()=>{if(editId)limpar();tela('telaGasto','Novo gasto')};
 document.querySelectorAll('.volta').forEach(b=>b.onclick=irGasto);
 $('bCancel').onclick=irGasto;
 $('bEd').onclick=()=>{listaEd();tela('telaEd','Editar registros')};
-$('bCfg').onclick=()=>{cfg();stArq();tela('telaCfg','Configurações')};
+$('bCfg').onclick=()=>{cfg();tela('telaCfg','Configurações')};
 $('bCsv').onclick=()=>{if(!$('cDe').value)$('cDe').value=new Date().getFullYear()+'-01';if(!$('cAte').value)$('cAte').value=ym(new Date());tela('telaCsv','Exportar')};
 $('bRel').onclick=()=>{filtro('fG','grupos');filtro('fC','categorias');if(!$('bDe').value)defN(6);tela('telaRel','Relatórios');pizza();barras()};
 
@@ -52,7 +38,7 @@ $('inGal').onchange=e=>{lerFoto(e.target.files[0]);e.target.value=''};
 // ===== salvar / editar =====
 $('bSalvar').onclick=async()=>{const v=parseFloat($('valor').value);
  if(!v||v<=0)return avisar('Informe um valor válido.',false);if(!$('data').value)return avisar('Informe a data.',false);
- const r={id:editId||Date.now(),grupo:$('grupo').value,categoria:$('categoria').value,valor:v,data:$('data').value,foto};
+ const o=editId&&dados.gastos.find(g=>g.id===editId),r={id:editId||Date.now(),grupo:$('grupo').value,categoria:$('categoria').value,valor:v,data:$('data').value,foto,quem:o?o.quem:(dados.quem||'')};
  const ed=!!editId;if(ed)dados.gastos=dados.gastos.map(g=>g.id===editId?r:g);else dados.gastos.push(r);
  await guardar();limpar();avisar(ed?'Alterações salvas!':'Gasto salvo!');if(ed){listaEd();tela('telaEd','Editar registros')}};
 function editar(g){editId=g.id;$('grupo').value=g.grupo;$('categoria').value=g.categoria;$('valor').value=g.valor;$('data').value=g.data;foto=g.foto||null;
@@ -64,7 +50,7 @@ function listaEd(){const d=$('listaEd');d.innerHTML=dados.gastos.length?'':'<p>N
   x.onclick=async()=>{if(confirm('Apagar este registro?')){dados.gastos=dados.gastos.filter(k=>k.id!==g.id);await guardar();listaEd()}};d.append(l)})}
 
 // ===== configurações: grupos e categorias =====
-function cfg(){lista('grupos','lG','grupo');lista('categorias','lC','categoria')}
+function cfg(){lista('grupos','lG','grupo');lista('categorias','lC','categoria');$('quem').value=dados.quem||'';temaUI()}
 function lista(ch,id,campo){const d=$(id);d.innerHTML='';dados[ch].forEach((n,i)=>{const l=document.createElement('div');l.className='item';
  l.innerHTML=`<span></span><span><button>✏️</button><button>🗑️</button></span>`;l.firstChild.textContent=n;const [e,x]=l.querySelectorAll('button');
  e.onclick=async()=>{const v=(prompt('Novo nome:',n)||'').trim();if(!v||v===n)return;dados[ch][i]=v;dados.gastos.forEach(g=>{if(g[campo]===n)g[campo]=v});await guardar();listas();cfg()};
@@ -75,7 +61,7 @@ $('aG').onclick=()=>add('grupos');$('aC').onclick=()=>add('categorias');
 // ===== exportar CSV =====
 $('bExp').onclick=async()=>{const a=$('cDe').value,b=$('cAte').value;if(!a||!b||a>b)return avisar('Confira o período.',false);
  const l=dados.gastos.filter(g=>g.data.slice(0,7)>=a&&g.data.slice(0,7)<=b).sort((x,y)=>x.data<y.data?-1:1);
- const csv='\ufeffdata;grupo;categoria;valor\n'+l.map(g=>[g.data,g.grupo,g.categoria,g.valor.toFixed(2).replace('.',',')].join(';')).join('\n');
+ const csv='\ufeffData;Grupo;Categoria;Valor;Quem registra\n'+l.map(g=>[g.data,g.grupo,g.categoria,g.valor.toFixed(2).replace('.',','),(g.quem||dados.quem||'').replace(/;/g,',')].join(';')).join('\n');
  const blob=new Blob([csv],{type:'text/csv'}),nome=hojeISO()+'.csv';
  try{if(window.showSaveFilePicker){const h=await showSaveFilePicker({suggestedName:nome,types:[{description:'CSV',accept:{'text/csv':['.csv']}}]});const w=await h.createWritable();await w.write(blob);await w.close()}else baixar(blob,nome);avisar(`Exportados ${l.length} registros.`)}
  catch(e){if(e.name!=='AbortError'){baixar(blob,nome);avisar('Salvei na pasta Downloads.')}}};
@@ -105,7 +91,7 @@ function barras(){const ms=meses(),G=marc('fG'),C=marc('fC'),tg=G.length===dados
  if(modo==='acum')for(let i=1;i<s.length;i++)s[i]+=s[i-1];
  const c=$('barras'),x=c.getContext('2d'),W=c.width,H=c.height,mx=Math.max(...s,1),bw=(W-30)/Math.max(s.length,1);
  x.clearRect(0,0,W,H);x.font='11px Arial';x.textAlign='center';
- s.forEach((v,i)=>{const h=v/mx*(H-60),px=20+i*bw;x.fillStyle='#2e7d32';x.fillRect(px+4,H-30-h,bw-8,h);x.fillStyle='#222';x.fillText(Math.round(v),px+bw/2,H-34-h);x.fillText(ms[i].slice(5)+'/'+ms[i].slice(2,4),px+bw/2,H-12)});
+ s.forEach((v,i)=>{const h=v/mx*(H-60),px=20+i*bw;x.fillStyle=cv('botao');x.fillRect(px+4,H-30-h,bw-8,h);x.fillStyle=cv('texto');x.fillText(Math.round(v),px+bw/2,H-34-h);x.fillText(ms[i].slice(5)+'/'+ms[i].slice(2,4),px+bw/2,H-12)});
  $('totBarras').textContent='Total: '+reais(s.length?(modo==='acum'?s[s.length-1]:s.reduce((p,q)=>p+q,0)):0)}
 function chips(id,fn){document.querySelectorAll('#'+id+' .chip').forEach(c=>c.onclick=()=>{document.querySelectorAll('#'+id+' .chip').forEach(x=>x.classList.remove('sel'));c.classList.add('sel');fn(c.dataset.v)})}
 chips('chPer',v=>{per=v;$('cust').style.display=v==='custom'?'block':'none';pizza()});
@@ -121,7 +107,7 @@ $('bBkp').onclick=async()=>{const b=new Blob([JSON.stringify(dados)],{type:'appl
  catch(e){if(e.name!=='AbortError'){baixar(b,n);avisar('Salvei na pasta Downloads.')}}};
 $('bRes').onclick=()=>$('inBkp').click();
 $('inBkp').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=async()=>{try{const l=JSON.parse(r.result);if(!l.grupos||!l.categorias||!l.gastos)throw 0;
- if(!confirm('Isso substitui todos os dados atuais pelos do backup. Continuar?'))return;dados=l;await guardar();listas();cfg();alert('Backup restaurado!')}catch(x){alert('Arquivo de backup inválido.')}};r.readAsText(f);e.target.value=''};
+ if(!confirm('Isso substitui todos os dados atuais pelos do backup. Continuar?'))return;dados=l;await guardar();listas();cfg();aplicaTema();alert('Backup restaurado!')}catch(x){alert('Arquivo de backup inválido.')}};r.readAsText(f);e.target.value=''};
 
 // ===== comando de voz =====
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -144,21 +130,31 @@ $('bVoz').onclick=()=>{if(!SR)return avisar('Este navegador não aceita voz. Use
  r.onstart=()=>$('bVoz').textContent='🎤 Ouvindo...';r.onend=()=>$('bVoz').textContent='🎤 Preencher por voz';
  r.onerror=()=>avisar('Não consegui ouvir. Verifique a permissão do microfone.',false);r.onresult=e=>falar(e.results[0][0].transcript);r.start()};
 
+// ===== tema e quem registra =====
+const TEMA=[['topo','Barra superior'],['fundo','Fundo'],['rodape','Rodapé'],['campo','Fundo dos campos'],['botao','Botões'],['txtb','Texto dos botões'],['texto','Texto']];
+const TPAD={topo:'#2e7d32',fundo:'#f4f6f4',rodape:'#2e7d32',campo:'#ffffff',botao:'#2e7d32',txtb:'#ffffff',texto:'#222222'};
+const cv=n=>getComputedStyle(document.documentElement).getPropertyValue('--'+n).trim();
+function aplicaTema(){const t={...TPAD,...(dados.tema||{})};for(const k in t)document.documentElement.style.setProperty('--'+k,t[k])}
+function temaUI(){const b=$('temaBox');b.innerHTML='';TEMA.forEach(([k,n])=>{const l=document.createElement('label');l.textContent=n;const i=document.createElement('input');i.type='color';i.value=(dados.tema&&dados.tema[k])||TPAD[k];i.style.cssText='width:100%;height:44px';
+ i.oninput=()=>{dados.tema={...(dados.tema||{}),[k]:i.value};aplicaTema()};i.onchange=guardar;l.append(i);b.append(l)})}
+$('bTemaPad').onclick=async()=>{delete dados.tema;aplicaTema();temaUI();await guardar()};
+$('quem').onchange=async()=>{dados.quem=$('quem').value.trim();await guardar()};
+
 // ===== instruções =====
 const INS={
 telaGasto:['Novo gasto',[['🎤 Preencher por voz','fale os nomes dos campos e os valores, por exemplo: categoria alimentação, grupo família, valor 50, data hoje. Confira e toque em Salvar.'],['Grupo, Categoria, Valor e Data','escolha nas listas e digite o valor. A data começa em hoje.'],['📷 Tirar foto','abre a câmera para fotografar o comprovante ou a nota fiscal (opcional).'],['🖼️ Galeria','escolhe uma foto que já está no celular (opcional).'],['Salvar gasto','grava o registro. Na edição, o botão vira Salvar alterações.'],['Cancelar edição','aparece só ao editar e descarta as mudanças.'],['Botões do topo','📊 Relatórios, 📝 Editar registros, 📤 Exportar e ⚙️ Configurações.']]],
 telaEd:['Editar registros',[['Lista','mostra data, grupo, categoria e valor de cada gasto. O 📷 indica que há foto.'],['✏️','abre o registro no formulário para corrigir. Depois toque em Salvar alterações.'],['🗑️','apaga o registro inteiro.'],['Deletar imagem','apaga só a foto do comprovante e mantém o gasto.']]],
-telaCsv:['Exportar',[['De e Até','mês e ano inicial e final do período.'],['Exportar CSV','cria uma planilha com os gastos do período. O nome do arquivo é a data de hoje (AAAA-MM-DD) e você escolhe a pasta.'],['Exportar backup','salva uma cópia completa, com as fotos, na pasta que você escolher. O Chrome tenta lembrar a última pasta.'],['Restaurar backup','troca todos os dados atuais pelos de um arquivo de backup. Use com cuidado.']]],
-telaCfg:['Configurações',[['Grupos e Categorias','✏️ renomeia (os gastos antigos acompanham o novo nome) e 🗑️ apaga (os gastos continuam salvos).'],['+ Adicionar','cria um novo grupo ou categoria.'],['Escolher onde salvar o arquivo','define um arquivo de dados que é atualizado a cada registro, sem as fotos.'],['Autorizar gravação','aparece quando o Android pede nova permissão para gravar nesse arquivo.']]],
+telaCsv:['Exportar',[['De e Até','mês e ano inicial e final do período.'],['Exportar CSV','cria uma planilha com os gastos do período. O nome do arquivo é a data de hoje (AAAA-MM-DD) e você escolhe a pasta. Inclui a coluna Quem registra.'],['Exportar backup','salva uma cópia completa, com as fotos, na pasta que você escolher. O Chrome tenta lembrar a última pasta.'],['Restaurar backup','troca todos os dados atuais pelos de um arquivo de backup. Use com cuidado.']]],
+telaCfg:['Configurações',[['Grupos e Categorias','✏️ renomeia (os gastos antigos acompanham o novo nome) e 🗑️ apaga (os gastos continuam salvos).'],['+ Adicionar','cria um novo grupo ou categoria.'],['Quem registra','seu nome. Ele vai em cada registro novo e na coluna Quem registra do CSV, para juntar planilhas de pessoas diferentes.'],['Tema','escolha as cores da barra superior, do fundo, do rodapé, dos campos, dos botões e dos textos. Restaurar cores padrão volta ao verde original.']]],
 telaRel:['Relatórios',[['Mês atual, 3 meses, Ano, Personalizado','período do gráfico de pizza.'],['Por categoria / Por grupo','muda o que a pizza mostra.'],['Grupos e Categorias','listas com marcas para filtrar o gráfico de barras. Todos marca ou desmarca tudo.'],['3, 6, 9 ou 12 meses','períodos prontos até o mês atual. Em De e Até você escolhe outro período, de até 12 meses.'],['Mês a mês / Acumulado','barras do total de cada mês ou da soma ao longo do período.']]]};
 function instr(id){const[t,l]=INS[id];$('mTit').textContent='Instruções: '+t;$('mTxt').innerHTML=l.map(([b,x])=>`<p><b>${b}:</b> ${x}</p>`).join('');$('modal').style.display='block'}
 $('mVolta').onclick=()=>$('modal').style.display='none';
-document.querySelectorAll('.tela').forEach(s=>{const b=document.createElement('button');b.className='btn sec';b.textContent='ℹ️ Instruções';b.onclick=()=>instr(s.id);const v=s.querySelector('.volta');v?v.after(b):s.prepend(b)});
+document.querySelectorAll('.tela').forEach(s=>{const b=document.createElement('button');b.className='btn sec';b.textContent='ℹ️ Instruções';b.onclick=()=>instr(s.id);const v=s.querySelector('.volta');if(v){const d=document.createElement('div');d.className='dois';v.before(d);d.append(v,b)}else s.append(b)});
 
 // ===== início =====
 (async()=>{dados=await kv('get','dados');
  if(!dados){const s=localStorage.getItem(CH);dados=s?JSON.parse(s):{grupos:['Michele','Marina','Fernando','Família'],categorias:['Alimentação','Lazer','Transporte','Saúde','Casa','Outros'],gastos:[]};await kv('put','dados',dados)}
- hArq=(await kv('get','arq'))||null;$('data').value=hojeISO();listas();stArq();
+ $('data').value=hojeISO();listas();aplicaTema();
  if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
- if(hArq)gravarArq()})();
+})();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
