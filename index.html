@@ -23,11 +23,15 @@ details{background:#fff;border:1px solid #bbb;border-radius:10px;padding:10px;ma
 details label{font-weight:normal;margin:6px 0}
 canvas{display:block;margin:0 auto;max-width:100%}
 .cor{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px}
+.item .di{font-size:13px;background:#ffebee;border-radius:8px;padding:6px 10px;margin-top:6px}
+#modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9;padding:16px;overflow:auto}
+#modal>div{background:#fff;border-radius:12px;padding:16px;max-width:480px;margin:0 auto;font-size:15px}
+#modal p{margin:8px 0}
 </style></head><body>
 <header><h1 id="titulo">Novo gasto</h1><div>
 <button id="bRel" title="Relatórios" aria-label="Relatórios">📊</button>
 <button id="bEd" title="Editar registros" aria-label="Editar registros">📝</button>
-<button id="bCsv" title="Exportar CSV" aria-label="Exportar CSV">📤</button>
+<button id="bCsv" title="Exportar" aria-label="Exportar">📤</button>
 <button id="bCfg" title="Configurações" aria-label="Configurações">⚙️</button></div></header>
 <main>
 <div id="aviso"></div>
@@ -53,9 +57,14 @@ canvas{display:block;margin:0 auto;max-width:100%}
 
 <section id="telaCsv" class="tela">
 <button class="btn sec volta">← Voltar</button>
+<h2>Planilha (CSV)</h2>
 <label for="cDe">De (mês e ano)</label><input type="month" id="cDe">
 <label for="cAte">Até (mês e ano)</label><input type="month" id="cAte">
 <button class="btn ok" id="bExp">Exportar CSV</button>
+<h2>Backup completo</h2>
+<button class="btn sec" id="bBkp">Exportar backup</button>
+<button class="btn sec" id="bRes">Restaurar backup</button>
+<input type="file" id="inBkp" accept="application/json" hidden>
 </section>
 
 <section id="telaCfg" class="tela">
@@ -66,10 +75,6 @@ canvas{display:block;margin:0 auto;max-width:100%}
 <p id="stArq"></p>
 <button class="btn sec" id="bArq">Escolher onde salvar o arquivo</button>
 <button class="btn ok" id="bAut" style="display:none">Autorizar gravação</button>
-<h2>Backup completo</h2>
-<button class="btn sec" id="bBkp">Exportar backup</button>
-<button class="btn sec" id="bRes">Restaurar backup</button>
-<input type="file" id="inBkp" accept="application/json" hidden>
 </section>
 
 <section id="telaRel" class="tela">
@@ -90,5 +95,6 @@ canvas{display:block;margin:0 auto;max-width:100%}
 <canvas id="barras" width="320" height="260"></canvas>
 </section>
 </main>
+<div id="modal"><div><h2 id="mTit"></h2><div id="mTxt"></div><button class="btn ok" id="mVolta">← Voltar</button></div></div>
 <script src="app.js"></script>
 </body></html>

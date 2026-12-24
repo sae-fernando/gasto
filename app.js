@@ -34,7 +34,7 @@ document.querySelectorAll('.volta').forEach(b=>b.onclick=irGasto);
 $('bCancel').onclick=irGasto;
 $('bEd').onclick=()=>{listaEd();tela('telaEd','Editar registros')};
 $('bCfg').onclick=()=>{cfg();stArq();tela('telaCfg','Configurações')};
-$('bCsv').onclick=()=>{if(!$('cDe').value)$('cDe').value=new Date().getFullYear()+'-01';if(!$('cAte').value)$('cAte').value=ym(new Date());tela('telaCsv','Exportar CSV')};
+$('bCsv').onclick=()=>{if(!$('cDe').value)$('cDe').value=new Date().getFullYear()+'-01';if(!$('cAte').value)$('cAte').value=ym(new Date());tela('telaCsv','Exportar')};
 $('bRel').onclick=()=>{filtro('fG','grupos');filtro('fC','categorias');if(!$('bDe').value)defN(6);tela('telaRel','Relatórios');pizza();barras()};
 
 function listas(){const g=$('grupo').value,c=$('categoria').value;
@@ -59,8 +59,8 @@ function editar(g){editId=g.id;$('grupo').value=g.grupo;$('categoria').value=g.c
  if(foto)mostrarFoto();else $('miniatura').style.display='none';$('bSalvar').textContent='Salvar alterações';$('bCancel').style.display='block';tela('telaGasto','Editar gasto')}
 function listaEd(){const d=$('listaEd');d.innerHTML=dados.gastos.length?'':'<p>Nenhum registro ainda.</p>';
  [...dados.gastos].sort((a,b)=>a.data<b.data?1:-1).forEach(g=>{const l=document.createElement('div');l.className='item';
-  l.innerHTML=`<span>${g.data.split('-').reverse().join('/')}<br>${g.grupo} - ${g.categoria}<br><b>${reais(g.valor)}</b>${g.foto?' 📷':''}</span><span><button>✏️</button><button>🗑️</button></span>`;
-  const [e,x]=l.querySelectorAll('button');e.onclick=()=>editar(g);
+  l.innerHTML=`<span>${g.data.split('-').reverse().join('/')}<br>${g.grupo} - ${g.categoria}<br><b>${reais(g.valor)}</b>${g.foto?' 📷<br><button class="di">Deletar imagem</button>':''}</span><span><button>✏️</button><button>🗑️</button></span>`;
+  const [e,x]=l.querySelectorAll('span:last-child button'),di=l.querySelector('.di');e.onclick=()=>editar(g);if(di)di.onclick=async()=>{if(confirm('Deletar só a imagem deste registro?')){g.foto=null;await guardar();listaEd()}};
   x.onclick=async()=>{if(confirm('Apagar este registro?')){dados.gastos=dados.gastos.filter(k=>k.id!==g.id);await guardar();listaEd()}};d.append(l)})}
 
 // ===== configurações: grupos e categorias =====
@@ -116,7 +116,9 @@ $('dtIni').onchange=$('dtFim').onchange=pizza;
 $('bDe').onchange=$('bAte').onchange=()=>{const m=meses();if(m.length===12&&$('bAte').value>m[11])$('bDe').value=(()=>{let [y,n]=$('bAte').value.split('-').map(Number);n-=11;if(n<1){n+=12;y--}return y+'-'+String(n).padStart(2,'0')})();barras()};
 
 // ===== backup completo =====
-$('bBkp').onclick=()=>baixar(new Blob([JSON.stringify(dados)],{type:'application/json'}),'backup-gastos-'+hojeISO()+'.json');
+$('bBkp').onclick=async()=>{const b=new Blob([JSON.stringify(dados)],{type:'application/json'}),n='backup-gastos-'+hojeISO()+'.json';
+ try{if(window.showSaveFilePicker){const h=await showSaveFilePicker({id:'backup',startIn:'documents',suggestedName:n,types:[{description:'Backup',accept:{'application/json':['.json']}}]});const w=await h.createWritable();await w.write(b);await w.close()}else baixar(b,n);avisar('Backup salvo.')}
+ catch(e){if(e.name!=='AbortError'){baixar(b,n);avisar('Salvei na pasta Downloads.')}}};
 $('bRes').onclick=()=>$('inBkp').click();
 $('inBkp').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=async()=>{try{const l=JSON.parse(r.result);if(!l.grupos||!l.categorias||!l.gastos)throw 0;
  if(!confirm('Isso substitui todos os dados atuais pelos do backup. Continuar?'))return;dados=l;await guardar();listas();cfg();alert('Backup restaurado!')}catch(x){alert('Arquivo de backup inválido.')}};r.readAsText(f);e.target.value=''};
@@ -141,6 +143,17 @@ function falar(f){const t=sa(f),ps=['grupo','categoria','valor','data'].map(c=>(
 $('bVoz').onclick=()=>{if(!SR)return avisar('Este navegador não aceita voz. Use o Chrome.',false);const r=new SR();r.lang='pt-BR';
  r.onstart=()=>$('bVoz').textContent='🎤 Ouvindo...';r.onend=()=>$('bVoz').textContent='🎤 Preencher por voz';
  r.onerror=()=>avisar('Não consegui ouvir. Verifique a permissão do microfone.',false);r.onresult=e=>falar(e.results[0][0].transcript);r.start()};
+
+// ===== instruções =====
+const INS={
+telaGasto:['Novo gasto',[['🎤 Preencher por voz','fale os nomes dos campos e os valores, por exemplo: categoria alimentação, grupo família, valor 50, data hoje. Confira e toque em Salvar.'],['Grupo, Categoria, Valor e Data','escolha nas listas e digite o valor. A data começa em hoje.'],['📷 Tirar foto','abre a câmera para fotografar o comprovante ou a nota fiscal (opcional).'],['🖼️ Galeria','escolhe uma foto que já está no celular (opcional).'],['Salvar gasto','grava o registro. Na edição, o botão vira Salvar alterações.'],['Cancelar edição','aparece só ao editar e descarta as mudanças.'],['Botões do topo','📊 Relatórios, 📝 Editar registros, 📤 Exportar e ⚙️ Configurações.']]],
+telaEd:['Editar registros',[['Lista','mostra data, grupo, categoria e valor de cada gasto. O 📷 indica que há foto.'],['✏️','abre o registro no formulário para corrigir. Depois toque em Salvar alterações.'],['🗑️','apaga o registro inteiro.'],['Deletar imagem','apaga só a foto do comprovante e mantém o gasto.']]],
+telaCsv:['Exportar',[['De e Até','mês e ano inicial e final do período.'],['Exportar CSV','cria uma planilha com os gastos do período. O nome do arquivo é a data de hoje (AAAA-MM-DD) e você escolhe a pasta.'],['Exportar backup','salva uma cópia completa, com as fotos, na pasta que você escolher. O Chrome tenta lembrar a última pasta.'],['Restaurar backup','troca todos os dados atuais pelos de um arquivo de backup. Use com cuidado.']]],
+telaCfg:['Configurações',[['Grupos e Categorias','✏️ renomeia (os gastos antigos acompanham o novo nome) e 🗑️ apaga (os gastos continuam salvos).'],['+ Adicionar','cria um novo grupo ou categoria.'],['Escolher onde salvar o arquivo','define um arquivo de dados que é atualizado a cada registro, sem as fotos.'],['Autorizar gravação','aparece quando o Android pede nova permissão para gravar nesse arquivo.']]],
+telaRel:['Relatórios',[['Mês atual, 3 meses, Ano, Personalizado','período do gráfico de pizza.'],['Por categoria / Por grupo','muda o que a pizza mostra.'],['Grupos e Categorias','listas com marcas para filtrar o gráfico de barras. Todos marca ou desmarca tudo.'],['3, 6, 9 ou 12 meses','períodos prontos até o mês atual. Em De e Até você escolhe outro período, de até 12 meses.'],['Mês a mês / Acumulado','barras do total de cada mês ou da soma ao longo do período.']]]};
+function instr(id){const[t,l]=INS[id];$('mTit').textContent='Instruções: '+t;$('mTxt').innerHTML=l.map(([b,x])=>`<p><b>${b}:</b> ${x}</p>`).join('');$('modal').style.display='block'}
+$('mVolta').onclick=()=>$('modal').style.display='none';
+document.querySelectorAll('.tela').forEach(s=>{const b=document.createElement('button');b.className='btn sec';b.textContent='ℹ️ Instruções';b.onclick=()=>instr(s.id);const v=s.querySelector('.volta');v?v.after(b):s.prepend(b)});
 
 // ===== início =====
 (async()=>{dados=await kv('get','dados');
