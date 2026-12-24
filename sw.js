@@ -1,4 +1,4 @@
-const NOME='gastos-v5';
+const NOME='gastos-v6';
 const ARQ=['./','./index.html','./app.js','./manifest.json'];
 self.addEventListener('install',e=>{
   e.waitUntil(caches.open(NOME).then(c=>c.addAll(ARQ.map(u=>new Request(u,{cache:'reload'})))));

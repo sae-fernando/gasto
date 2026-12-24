@@ -6,7 +6,7 @@
 <title>Controle de Gastos</title>
 <style>
 :root{--topo:#2e7d32;--fundo:#f4f6f4;--rodape:#2e7d32;--campo:#fff;--botao:#2e7d32;--txtb:#fff;--texto:#222}
-*{box-sizing:border-box}body{font-family:Arial,sans-serif;margin:0 0 40px;background:var(--fundo);color:var(--texto)}
+*{box-sizing:border-box}body{font-family:Arial,sans-serif;margin:0;background:var(--fundo);color:var(--texto)}
 header{background:var(--topo);color:#fff;padding:12px 16px;display:flex;align-items:center;justify-content:space-between}
 header h1{font-size:18px;margin:0}header button{background:0;border:0;color:#fff;font-size:22px;margin-left:8px}
 main{padding:16px;max-width:480px;margin:0 auto}.tela{display:none}.tela.ativa{display:block}
@@ -27,13 +27,14 @@ canvas{display:block;margin:0 auto;max-width:100%}
 #modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9;padding:16px;overflow:auto}
 #modal>div{background:var(--campo);color:var(--texto);border-radius:12px;padding:16px;max-width:480px;margin:0 auto;font-size:15px}
 #modal p{margin:8px 0}
-footer{position:fixed;bottom:0;left:0;right:0;background:var(--rodape);color:#fff;text-align:center;padding:8px;font-size:12px}
+#sub{background:var(--rodape);color:#fff;padding:8px 16px;font-size:15px;font-weight:bold}
 </style></head><body>
-<header><h1 id="titulo">Novo gasto</h1><div>
-<button id="bRel" title="Relatórios" aria-label="Relatórios">📊</button>
+<header><h1 id="titulo">Controle de Gastos</h1><div>
+<button id="bRel" title="Gráficos" aria-label="Gráficos">📊</button>
 <button id="bEd" title="Editar registros" aria-label="Editar registros">📝</button>
 <button id="bCsv" title="Exportar" aria-label="Exportar">📤</button>
 <button id="bCfg" title="Configurações" aria-label="Configurações">⚙️</button></div></header>
+<div id="sub">Novo gasto</div>
 <main>
 <div id="aviso"></div>
 
@@ -47,6 +48,7 @@ footer{position:fixed;bottom:0;left:0;right:0;background:var(--rodape);color:#ff
 <input type="file" id="inCam" accept="image/*" capture="environment" hidden>
 <input type="file" id="inGal" accept="image/*" hidden>
 <img id="miniatura" alt="Comprovante">
+<button class="btn sec" id="bDelFoto" style="display:none">Deletar imagem</button>
 <button class="btn ok" id="bSalvar">Salvar gasto</button>
 <button class="btn sec" id="bCancel" style="display:none">Cancelar edição</button>
 </section>
@@ -85,24 +87,24 @@ footer{position:fixed;bottom:0;left:0;right:0;background:var(--rodape);color:#ff
 
 <section id="telaRel" class="tela">
 <button class="btn sec volta">← Voltar</button>
-<div class="chips" id="chPer"><button class="chip sel" data-v="mes">Mês atual</button><button class="chip" data-v="3meses">Últimos 3 meses</button><button class="chip" data-v="ano">Ano inteiro</button><button class="chip" data-v="custom">Personalizado</button></div>
+<details id="fQ"></details>
+<h2>Pizza</h2>
+<div class="chips" id="chPer"><button class="chip" data-v="ano">Ano inteiro</button><button class="chip sel" data-v="3">3 meses</button><button class="chip" data-v="6">6 meses</button><button class="chip" data-v="9">9 meses</button><button class="chip" data-v="12">12 meses</button><button class="chip" data-v="custom">Personalizado</button></div>
 <div id="cust" style="display:none"><label for="dtIni">De</label><input type="month" id="dtIni"><label for="dtFim">Até</label><input type="month" id="dtFim"></div>
 <div class="chips" id="chVis"><button class="chip sel" data-v="categoria">Por categoria</button><button class="chip" data-v="grupo">Por grupo</button></div>
-<details id="fQ"></details>
 <h3 id="totalPer"></h3>
 <canvas id="pizza" width="300" height="300"></canvas>
 <div id="legenda"></div>
 <h2>Gastos por mês</h2>
 <details id="fG"></details><details id="fC"></details>
-<div class="chips" id="chN"><button class="chip" data-v="3">3 meses</button><button class="chip sel" data-v="6">6 meses</button><button class="chip" data-v="9">9 meses</button><button class="chip" data-v="12">12 meses</button></div>
-<label for="bDe">De</label><input type="month" id="bDe">
-<label for="bAte">Até (máximo 12 meses)</label><input type="month" id="bAte">
+<div class="chips" id="chN"><button class="chip" data-v="ano">Ano inteiro</button><button class="chip" data-v="3">3 meses</button><button class="chip sel" data-v="6">6 meses</button><button class="chip" data-v="9">9 meses</button><button class="chip" data-v="12">12 meses</button><button class="chip" data-v="custom">Personalizado</button></div>
+<div id="bCust" style="display:none"><label for="bDe">De</label><input type="month" id="bDe">
+<label for="bAte">Até (máximo 12 meses)</label><input type="month" id="bAte"></div>
 <div class="chips" id="chModo"><button class="chip sel" data-v="mensal">Mês a mês</button><button class="chip" data-v="acum">Acumulado</button></div>
 <h3 id="totBarras"></h3>
 <canvas id="barras" width="320" height="260"></canvas>
 </section>
 </main>
-<footer>Controle de Gastos</footer>
 <div id="modal"><div><h2 id="mTit"></h2><div id="mTxt"></div><button class="btn ok" id="mVolta">← Voltar</button></div></div>
 <script src="app.js"></script>
 </body></html>
