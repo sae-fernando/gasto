@@ -25,8 +25,10 @@ $('bRel').onclick=()=>{filtro('fG','grupos');filtro('fC','categorias');filtro('f
 
 function listas(){const g=$('grupo').value,c=$('categoria').value;
  $('grupo').innerHTML=dados.grupos.map(x=>`<option>${x}</option>`).join('');
- $('categoria').innerHTML=dados.categorias.map(x=>`<option>${x}</option>`).join('');
- if(dados.grupos.includes(g))$('grupo').value=g;if(dados.categorias.includes(c))$('categoria').value=c}
+ if(dados.grupos.includes(g))$('grupo').value=g;
+ const G=$('grupo').value,cs=dados.categorias.filter(x=>{const m=(dados.catG||{})[x]||[];return !m.length||m.includes(G)});
+ $('categoria').innerHTML=cs.map(x=>`<option>${x}</option>`).join('');if(cs.includes(c))$('categoria').value=c}
+$('grupo').onchange=listas;
 
 // ===== foto (câmera na hora ou galeria, reduzida para economizar espaço) =====
 const mostrarFoto=()=>{$('miniatura').src=foto;$('miniatura').style.display=$('bDelFoto').style.display='block'};
@@ -41,7 +43,7 @@ $('bSalvar').onclick=async()=>{const v=parseFloat($('valor').value);
  const o=editId&&dados.gastos.find(g=>g.id===editId),r={id:editId||Date.now(),grupo:$('grupo').value,categoria:$('categoria').value,valor:v,data:$('data').value,foto,quem:o?o.quem:(dados.quem||'')};
  const ed=!!editId;if(ed)dados.gastos=dados.gastos.map(g=>g.id===editId?r:g);else dados.gastos.push(r);
  await guardar();limpar();avisar(ed?'Alterações salvas!':'Gasto salvo!');if(ed){listaEd();tela('telaEd','Editar registros')}};
-function editar(g){editId=g.id;$('grupo').value=g.grupo;$('categoria').value=g.categoria;$('valor').value=g.valor;$('data').value=g.data;foto=g.foto||null;
+function editar(g){editId=g.id;$('grupo').value=g.grupo;listas();if(![...$('categoria').options].some(o=>o.value===g.categoria))$('categoria').add(new Option(g.categoria));$('categoria').value=g.categoria;$('valor').value=g.valor;$('data').value=g.data;foto=g.foto||null;
  if(foto)mostrarFoto();else $('miniatura').style.display=$('bDelFoto').style.display='none';$('bSalvar').textContent='Salvar alterações';$('bCancel').style.display='block';tela('telaGasto','Editar gasto')}
 function listaEd(){const d=$('listaEd');d.innerHTML=dados.gastos.length?'':'<p>Nenhum registro ainda.</p>';
  [...dados.gastos].sort((a,b)=>a.data<b.data?1:-1).forEach(g=>{const l=document.createElement('div');l.className='item';
@@ -51,12 +53,22 @@ function listaEd(){const d=$('listaEd');d.innerHTML=dados.gastos.length?'':'<p>N
 
 // ===== configurações: grupos e categorias =====
 function cfg(){lista('grupos','lG','grupo');lista('categorias','lC','categoria');$('quem').value=dados.quem||'';temaUI()}
-function lista(ch,id,campo){const d=$(id);d.innerHTML='';dados[ch].forEach((n,i)=>{const l=document.createElement('div');l.className='item';
- l.innerHTML=`<span></span><span><button>✏️</button><button>🗑️</button></span>`;l.firstChild.textContent=n;const [e,x]=l.querySelectorAll('button');
- e.onclick=async()=>{const v=(prompt('Novo nome:',n)||'').trim();if(!v||v===n)return;dados[ch][i]=v;dados.gastos.forEach(g=>{if(g[campo]===n)g[campo]=v});await guardar();listas();cfg()};
- x.onclick=async()=>{if(!confirm(dados.gastos.some(g=>g[campo]===n)?`"${n}" tem gastos registrados. Eles continuam salvos. Apagar mesmo?`:`Apagar "${n}"?`))return;dados[ch].splice(i,1);await guardar();listas();cfg()};d.append(l)})}
+function lista(ch,id,campo){const d=$(id);d.innerHTML='';dados.catG=dados.catG||{};dados.gOcultos=dados.gOcultos||[];
+ dados[ch].forEach((n,i)=>{
+  if(ch==='categorias'){const gs=dados.catG[n]||[];if(gs.length&&gs.every(g=>dados.gOcultos.includes(g)))return}
+  const l=document.createElement('div');l.className='item';l.innerHTML=`<span></span><span><button>✏️</button><button>🗑️</button></span>`;
+  const t=l.firstChild;t.textContent=n;
+  if(ch==='grupos'){const c=document.createElement('input');c.type='checkbox';c.title='Exibir as categorias deste grupo';c.checked=!dados.gOcultos.includes(n);c.style.cssText='width:auto;margin-right:8px';
+   c.onchange=async()=>{dados.gOcultos=c.checked?dados.gOcultos.filter(x=>x!==n):[...dados.gOcultos,n];await guardar();cfg()};t.prepend(c)}
+  else{const gs=dados.catG[n]||[];if(gs.length){const s=document.createElement('small');s.style.cssText='display:block;color:#9a9a9a';s.textContent=gs.join(', ');t.append(s)}}
+  const [e,x]=l.querySelectorAll('button');
+  e.onclick=ch==='categorias'?()=>abrirCat(n):async()=>{const v=(prompt('Novo nome:',n)||'').trim();if(!v||v===n)return;dados[ch][i]=v;dados.gastos.forEach(g=>{if(g[campo]===n)g[campo]=v});
+   for(const k in dados.catG)dados.catG[k]=dados.catG[k].map(g=>g===n?v:g);dados.gOcultos=dados.gOcultos.map(g=>g===n?v:g);await guardar();listas();cfg()};
+  x.onclick=async()=>{if(!confirm(dados.gastos.some(g=>g[campo]===n)?`"${n}" tem gastos registrados. Eles continuam salvos. Apagar mesmo?`:`Apagar "${n}"?`))return;dados[ch].splice(i,1);
+   if(ch==='grupos'){for(const k in dados.catG)dados.catG[k]=dados.catG[k].filter(g=>g!==n);dados.gOcultos=dados.gOcultos.filter(g=>g!==n)}else delete dados.catG[n];await guardar();listas();cfg()};
+  d.append(l)})}
 async function add(ch){const v=(prompt('Nome:')||'').trim();if(!v)return;if(dados[ch].includes(v))return alert('Esse nome já existe.');dados[ch].push(v);await guardar();listas();cfg()}
-$('aG').onclick=()=>add('grupos');$('aC').onclick=()=>add('categorias');
+$('aG').onclick=()=>add('grupos');$('aC').onclick=()=>abrirCat(null);
 
 // ===== exportar CSV =====
 $('bExp').onclick=async()=>{const a=$('cDe').value,b=$('cAte').value;if(!a||!b||a>b)return avisar('Confira o período.',false);
@@ -149,8 +161,8 @@ function lerData(t){t=sa(t);const dd=n=>{const d=new Date();d.setDate(d.getDate(
  m=t.match(/(\d{1,2})\s*(?:de\s+)?([a-z]+)(?:\s+de\s+(\d{4}))?/);return m&&MES[m[2]]?`${m[3]||a}-${p(MES[m[2]])}-${p(m[1])}`:null}
 function falar(f){const t=sa(f),ps=['grupo','categoria','valor','data'].map(c=>({c,i:t.indexOf(c)})).filter(x=>x.i>=0).sort((a,b)=>a.i-b.i);
  if(!ps.length)return avisar('Não entendi. Diga: categoria alimentação, grupo família, valor 50, data hoje.',false);
- const bad=[];ps.forEach((p,k)=>{const s=t.slice(p.i+p.c.length,k+1<ps.length?ps[k+1].i:t.length).trim();
-  const r=p.c==='grupo'?acha(dados.grupos,s):p.c==='categoria'?acha(dados.categorias,s):p.c==='valor'?lerValor(s):lerData(s);if(r)$(p.c).value=r;else bad.push(p.c)});
+ const bad=[],res={};ps.forEach((p,k)=>{const s=t.slice(p.i+p.c.length,k+1<ps.length?ps[k+1].i:t.length).trim();
+  const r=p.c==='grupo'?acha(dados.grupos,s):p.c==='categoria'?acha(dados.categorias,s):p.c==='valor'?lerValor(s):lerData(s);if(r)res[p.c]=r;else bad.push(p.c)});if(res.grupo){$('grupo').value=res.grupo;listas()}for(const k in res)if(k!=='grupo')$(k).value=res[k];
  avisar(bad.length?'Não entendi: '+bad.join(', ')+'. Confira os campos.':'Preenchido. Confira e toque em Salvar.',!bad.length)}
 $('bVoz').onclick=()=>{if(!SR)return avisar('Este navegador não aceita voz. Use o Chrome.',false);const r=new SR();r.lang='pt-BR';
  r.onstart=()=>$('bVoz').textContent='🎤 Ouvindo...';r.onend=()=>$('bVoz').textContent='🎤 Preencher por voz';
@@ -158,7 +170,7 @@ $('bVoz').onclick=()=>{if(!SR)return avisar('Este navegador não aceita voz. Use
 
 // ===== tema e quem registra =====
 const TEMA=[['topo','Barra superior'],['fundo','Fundo'],['ouro','Cor de destaque (linha, título e menu)'],['campo','Fundo dos campos'],['botao','Botões'],['txtb','Texto dos botões'],['texto','Texto']];
-const TPAD={topo:'#000000',fundo:'#0b0b0b',ouro:'#d4af2d',campo:'#1c1c1c',botao:'#d4af2d',txtb:'#111111',texto:'#f0f0f0'};
+const TPAD={topo:'#000000',fundo:'#000000',ouro:'#d4af2d',campo:'#1c1c1c',botao:'#d4af2d',txtb:'#111111',texto:'#f0f0f0'};
 const cv=n=>getComputedStyle(document.documentElement).getPropertyValue('--'+n).trim();
 function aplicaTema(){const t={...TPAD,...(dados.tema||{})};for(const k in t)document.documentElement.style.setProperty('--'+k,t[k])}
 function temaUI(){const b=$('temaBox');b.innerHTML='';TEMA.forEach(([k,n])=>{const l=document.createElement('label');l.textContent=n;const i=document.createElement('input');i.type='color';i.value=(dados.tema&&dados.tema[k])||TPAD[k];i.style.cssText='width:100%;height:44px';
@@ -166,21 +178,46 @@ function temaUI(){const b=$('temaBox');b.innerHTML='';TEMA.forEach(([k,n])=>{con
 $('bTemaPad').onclick=async()=>{delete dados.tema;aplicaTema();temaUI();await guardar()};
 $('quem').onchange=async()=>{dados.quem=$('quem').value.trim();await guardar()};
 
+// ===== categorias e grupos =====
+let mcAnt=null,nG=[];
+function mcGrupos(sel){$('mcG').innerHTML='';[...dados.grupos,...nG].forEach(g=>{const l=document.createElement('label');l.style.fontWeight='normal';const c=document.createElement('input');c.type='checkbox';c.value=g;c.checked=sel.includes(g);c.style.cssText='width:auto;margin-right:8px';l.append(c,g);$('mcG').append(l)})}
+const mcSel=()=>[...$('mcG').querySelectorAll('input:checked')].map(x=>x.value);
+function abrirCat(nome){mcAnt=nome;nG=[];$('mcT').textContent=nome?'Editar categoria':'Nova categoria';$('mcN').value=nome||'';$('mcNG').value='';mcGrupos((nome&&(dados.catG||{})[nome])||[]);$('mCat').style.display='block'}
+$('mcAdd').onclick=()=>{const v=$('mcNG').value.trim();if(!v)return;const s=mcSel();if(!dados.grupos.includes(v)&&!nG.includes(v))nG.push(v);if(!s.includes(v))s.push(v);$('mcNG').value='';mcGrupos(s)};
+$('mcNo').onclick=()=>$('mCat').style.display='none';
+$('mcOk').onclick=async()=>{const n=$('mcN').value.trim();if(!n)return avisar('Dê um nome à categoria.',false);
+ if(n!==mcAnt&&dados.categorias.includes(n))return avisar('Essa categoria já existe.',false);
+ const s=mcSel();nG.forEach(g=>{if(!dados.grupos.includes(g))dados.grupos.push(g)});dados.catG=dados.catG||{};
+ if(mcAnt){const i=dados.categorias.indexOf(mcAnt);dados.categorias[i]=n;dados.gastos.forEach(g=>{if(g.categoria===mcAnt)g.categoria=n});delete dados.catG[mcAnt]}else dados.categorias.push(n);
+ dados.catG[n]=s;$('mCat').style.display='none';await guardar();listas();cfg()};
+
+// ===== limpar registros em massa =====
+const MN=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+function infoL(){const n=+$('lQtd').value,a=$('lAno').value,c=dados.gastos.filter(g=>g.data.startsWith(a)&&+g.data.slice(5,7)<=n).length;$('lInfo').textContent=`Serão apagados ${c} registros, de janeiro a ${MN[n-1]} de ${a}, com as fotos.`}
+function abrirLimpar(){const an=[...new Set(dados.gastos.map(g=>g.data.slice(0,4)))].sort();if(!an.length)return avisar('Não há registros.',false);
+ $('lAno').innerHTML=an.map(a=>`<option>${a}</option>`).join('');$('lQtd').innerHTML=MN.map((m,i)=>`<option value="${i+1}">${i+1} ${i?'meses':'mês'}</option>`).join('');infoL();$('mLimp').style.display='block'}
+$('lAno').onchange=$('lQtd').onchange=infoL;
+$('lNo').onclick=()=>$('mLimp').style.display='none';
+$('lOk').onclick=async()=>{const n=+$('lQtd').value,a=$('lAno').value,f=g=>g.data.startsWith(a)&&+g.data.slice(5,7)<=n,c=dados.gastos.filter(f).length;
+ if(!c)return avisar('Nenhum registro nesse período.',false);if(!confirm(`Apagar ${c} registros? Não tem volta. Faça um backup antes.`))return;
+ dados.gastos=dados.gastos.filter(g=>!f(g));await guardar();$('mLimp').style.display='none';listaEd();avisar(`${c} registros apagados.`)};
+
 // ===== instruções =====
 const INS={
 telaGasto:['Novo gasto',[['🎤 Preencher por voz','fale os nomes dos campos e os valores, por exemplo: categoria alimentação, grupo família, valor 50, data hoje. Confira e toque em Salvar.'],['Grupo, Categoria, Valor e Data','escolha nas listas e digite o valor. A data começa em hoje.'],['📷 Tirar foto','abre a câmera para fotografar o comprovante ou a nota fiscal (opcional).'],['🖼️ Galeria','escolhe uma foto que já está no celular (opcional).'],['Salvar gasto','grava o registro. Na edição, o botão vira Salvar alterações.'],['Cancelar edição','aparece só ao editar e descarta as mudanças.'],['Deletar imagem','aparece quando a foto está no formulário. Remove só a foto; toque em Salvar para confirmar.'],['Menu','os botões abaixo da linha dourada trocam de tela: Novo Gasto, Configurações, Exportar/Importar, Editar Registros, Gráficos e Metas.']]],
-telaEd:['Editar registros',[['Lista','mostra data, grupo, categoria e valor de cada gasto. O 📷 indica que há foto.'],['✏️','abre o registro no formulário para corrigir, inclusive para deletar a imagem. Depois toque em Salvar alterações.'],['🗑️','apaga o registro inteiro.']]],
+telaEd:['Editar registros',[['Lista','mostra data, grupo, categoria e valor de cada gasto. O 📷 indica que há foto.'],['✏️','abre o registro no formulário para corrigir, inclusive para deletar a imagem. Depois toque em Salvar alterações.'],['🗑️','apaga o registro inteiro.'],['Limpar registros','apaga em massa: escolha o ano e quantos meses, a partir de janeiro, serão apagados. Pede confirmação.']]],
 telaCsv:['Exportar / Importar',[['De e Até','mês e ano inicial e final do período.'],['Exportar CSV','cria uma planilha com os gastos do período. O nome do arquivo é a data de hoje (AAAA-MM-DD) e você escolhe a pasta. Inclui a coluna Quem registra.'],['Exportar backup','salva uma cópia completa, com as fotos, na pasta que você escolher. O Chrome tenta lembrar a última pasta.'],['Restaurar backup','troca todos os dados atuais pelos de um arquivo de backup. Use com cuidado.'],['Adicionar aos registros atuais','lê um CSV (por exemplo, vários empilhados) e acrescenta os registros novos, pulando os que já existem. Cria grupos e categorias que faltarem. CSV não leva fotos.'],['Redefinir tudo com o CSV','apaga todos os registros atuais, com as fotos, e usa só o CSV. Pede confirmação antes.']]],
-telaCfg:['Configurações',[['Grupos e Categorias','✏️ renomeia (os gastos antigos acompanham o novo nome) e 🗑️ apaga (os gastos continuam salvos).'],['+ Adicionar','cria um novo grupo ou categoria.'],['Quem registra','seu nome. Ele vai em cada registro novo e na coluna Quem registra do CSV, para juntar planilhas de pessoas diferentes.'],['Tema','escolha as cores da barra superior, do fundo, do destaque dourado, dos campos, dos botões e dos textos. Restaurar cores padrão volta ao preto e dourado.']]],
+telaCfg:['Configurações',[['Grupos','a caixa marcada exibe as categorias do grupo na lista de Categorias; desmarque para esconder. ✏️ renomeia e 🗑️ apaga (os gastos continuam salvos).'],['+ Adicionar Grupo','cria um novo grupo.'],['Categorias','mostram em cinza os grupos a que pertencem. ✏️ abre a janela para renomear, escolher os grupos ou criar um grupo novo. No Novo Gasto, ao escolher o grupo, só aparecem as categorias dele; categorias sem grupo aparecem sempre.'],['+ Adicionar Categoria','cria a categoria e já permite escolher os grupos.'],['Quem registra','seu nome. Ele vai em cada registro novo e na coluna Quem registra do CSV, para juntar planilhas de pessoas diferentes.'],['Tema','escolha as cores da barra superior, do fundo, do destaque dourado, dos campos, dos botões e dos textos. Restaurar cores padrão volta ao preto e dourado.']]],
 telaMetas:['Metas',[['Metas','tela em construção: em breve você define tetos de gastos por grupo e categoria.']]],
 telaRel:['Gráficos',[['Ano inteiro, 3, 6, 9, 12 meses e Personalizado','períodos da pizza e das barras, cada parte com os seus botões. Em Personalizado você escolhe De e Até.'],['Por categoria / Por grupo','muda o que a pizza mostra.'],['Grupos e Categorias','listas com marcas para filtrar o gráfico de barras. Todos marca ou desmarca tudo.'],['Barras: período','Ano inteiro mostra janeiro a dezembro; os meses contam até o mês atual; Personalizado aceita até 12 meses.'],['Mês a mês / Acumulado','barras do total de cada mês ou da soma ao longo do período.'],['Quem registra','filtro por pessoa, com os nomes da coluna Quem registra dos registros. Vale para a pizza e para as barras.']]]};
 function instr(id){const[t,l]=INS[id];$('mTit').textContent='Instruções: '+t;$('mTxt').innerHTML=l.map(([b,x])=>`<p><b>${b}:</b> ${x}</p>`).join('');$('modal').style.display='block'}
 $('mVolta').onclick=()=>$('modal').style.display='none';
-document.querySelectorAll('.tela').forEach(s=>{const b=document.createElement('button');b.className='btn sec';b.textContent='ℹ️ Instruções';b.onclick=()=>instr(s.id);s.id==='telaGasto'?s.append(b):s.prepend(b)});
+document.querySelectorAll('.tela').forEach(s=>{const b=document.createElement('button');b.className='btn sec';b.textContent='ℹ️ Instruções';b.onclick=()=>instr(s.id);if(s.id==='telaEd'){const d=document.createElement('div');d.className='dois';const lb=document.createElement('button');lb.className='btn sec';lb.textContent='🧹 Limpar registros';lb.onclick=abrirLimpar;d.append(b,lb);s.prepend(d)}else if(s.id==='telaGasto')s.append(b);else s.prepend(b)});
 
 // ===== início =====
 (async()=>{dados=await kv('get','dados');
  if(!dados){const s=localStorage.getItem(CH);dados=s?JSON.parse(s):{grupos:['Michele','Marina','Fernando','Família'],categorias:['Alimentação','Lazer','Transporte','Saúde','Casa','Outros'],gastos:[]};await kv('put','dados',dados)}
+ if(dados.temaV!==2){delete dados.tema;dados.temaV=2;await kv('put','dados',dados)}
  $('data').value=hojeISO();listas();aplicaTema();
  if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
 })();

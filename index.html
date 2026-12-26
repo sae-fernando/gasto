@@ -6,7 +6,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
 <title>Controle de Gastos</title>
 <style>
-:root{--ouro:#d4af2d;--topo:#000;--fundo:#0b0b0b;--campo:#1c1c1c;--botao:#d4af2d;--txtb:#111;--texto:#f0f0f0}
+:root{--ouro:#d4af2d;--topo:#000;--fundo:#000;--campo:#1c1c1c;--botao:#d4af2d;--txtb:#111;--texto:#f0f0f0}
 *{box-sizing:border-box}body{font-family:Arial,sans-serif;margin:0;background:var(--fundo);color:var(--texto)}
 header{background:var(--topo);padding:10px 12px 6px;border-bottom:2px solid var(--ouro)}
 #marca{display:flex;align-items:center;gap:12px}
@@ -32,8 +32,8 @@ details label{font-weight:normal;margin:6px 0}
 canvas{display:block;margin:0 auto;max-width:100%}
 .cor{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px}
 .item .di{font-size:13px;background:#ffebee;border-radius:8px;padding:6px 10px;margin-top:6px}
-#modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9;padding:16px;overflow:auto}
-#modal>div{background:var(--campo);color:var(--texto);border-radius:12px;padding:16px;max-width:480px;margin:0 auto;font-size:15px}
+#modal,#mCat,#mLimp{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9;padding:16px;overflow:auto}
+#modal>div,#mCat>div,#mLimp>div{background:var(--campo);color:var(--texto);border-radius:12px;padding:16px;max-width:480px;margin:0 auto;font-size:15px}
 #modal p{margin:8px 0}
 </style></head><body>
 <header><div id="marca"><img id="logo" src="logo.png" alt=""><h1 id="titulo">Controle de <b>Gastos</b></h1></div><small id="rel">Release 1.1</small></header>
@@ -79,8 +79,8 @@ canvas{display:block;margin:0 auto;max-width:100%}
 </section>
 
 <section id="telaCfg" class="tela">
-<h2>Grupos</h2><div id="lG"></div><button class="btn sec" id="aG">+ Adicionar grupo</button>
-<h2>Categorias</h2><div id="lC"></div><button class="btn sec" id="aC">+ Adicionar categoria</button>
+<h2>Grupos</h2><button class="btn sec" id="aG">+ Adicionar Grupo</button><div id="lG"></div>
+<h2>Categorias</h2><button class="btn sec" id="aC">+ Adicionar Categoria</button><div id="lC"></div>
 <h2>Quem registra</h2>
 <input type="text" id="quem" placeholder="Seu nome">
 <h2>Tema</h2>
@@ -108,6 +108,17 @@ canvas{display:block;margin:0 auto;max-width:100%}
 </section>
 <section id="telaMetas" class="tela"><p>Tela em construção: em breve você define aqui os tetos de gastos por grupo e categoria.</p></section>
 </main>
+<div id="mCat"><div><h2 id="mcT"></h2>
+<label for="mcN">Nome da categoria</label><input type="text" id="mcN">
+<label>Grupos desta categoria</label><div id="mcG"></div>
+<label for="mcNG">Novo grupo</label><input type="text" id="mcNG">
+<button class="btn sec" id="mcAdd">+ Criar grupo</button>
+<button class="btn ok" id="mcOk">Salvar</button><button class="btn sec" id="mcNo">Cancelar</button></div></div>
+<div id="mLimp"><div><h2>Limpar registros</h2>
+<label for="lAno">Ano</label><select id="lAno"></select>
+<label for="lQtd">Apagar os meses mais antigos, a partir de janeiro</label><select id="lQtd"></select>
+<p id="lInfo"></p>
+<button class="btn ok" id="lOk">Apagar</button><button class="btn sec" id="lNo">Cancelar</button></div></div>
 <div id="modal"><div><h2 id="mTit"></h2><div id="mTxt"></div><button class="btn ok" id="mVolta">← Voltar</button></div></div>
 <script src="app.js"></script>
 </body></html>
