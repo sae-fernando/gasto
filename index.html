@@ -37,7 +37,7 @@ canvas{display:block;margin:0 auto;max-width:100%}
 #modal p{margin:8px 0}
 textarea{width:100%;padding:13px;font-size:16px;border:1px solid #bbb;border-radius:10px;background:var(--campo);color:var(--texto)}
 </style></head><body>
-<header><div id="marca"><img id="logo" src="logo.png" alt=""><h1 id="titulo">Controle Financeiro</h1></div><small id="rel">Release 1.1</small></header>
+<header><div id="marca"><img id="logo" src="logo.png" alt=""><h1 id="titulo">Controle Financeiro</h1></div><small id="rel">Release 1.2</small></header>
 <nav id="menu">
 <button id="bNovo" data-t="telaGasto" class="on">Novo Gasto</button><button id="bCfg" data-t="telaCfg">Configurações</button><button id="bCsv" data-t="telaCsv">Exportar</button><button id="bImpT" data-t="telaImp">Importar</button>
 <button id="bEd" data-t="telaEd">Editar Registros</button><button id="bRel" data-t="telaRel">Gráficos</button><button id="bMetas" data-t="telaMetas">Metas</button><button id="bRec" data-t="telaRec">Receitas</button>
@@ -127,6 +127,10 @@ textarea{width:100%;padding:13px;font-size:16px;border:1px solid #bbb;border-rad
 <div class="dois"><select id="mAno" style="flex:1"></select><select id="mMes" style="flex:1"></select></div>
 <p style="font-size:12px;color:#9a9a9a">Dourado: gasto. Cinza: falta para a meta. Vermelho: acima da meta. Linha branca: a meta.</p>
 <div id="metasGraf"></div>
+<h2>Receitas Brutas</h2><div id="gRB"></div>
+<h2>Receitas Líquidas</h2><div id="gRL"></div>
+<h2>Receitas Brutas X Líquidas</h2><div id="gBL"></div>
+<h2>Receitas X Gastos</h2><div id="gRX"></div>
 </section>
 <section id="telaMetas" class="tela"><p style="font-size:13px;color:#9a9a9a">Defina o teto de gastos de cada grupo e categoria e escolha se ele é mensal ou anual. Salva sozinho ao sair do campo. Deixe em branco para não ter meta.</p><div id="metasBox"></div></section>
 <section id="telaRec" class="tela"><div id="recBox"></div></section>
