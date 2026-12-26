@@ -14,7 +14,7 @@ function baixar(b,n){const a=document.createElement('a');a.href=URL.createObject
 
 // ===== telas =====
 const tela=(id,t)=>{document.querySelectorAll('.tela').forEach(s=>s.classList.remove('ativa'));$(id).classList.add('ativa');document.querySelectorAll('#menu button').forEach(b=>b.classList.toggle('on',b.dataset.t===id))};
-function limpar(){editId=null;foto=null;$('valor').value='';$('data').value=hojeISO();$('miniatura').style.display=$('bDelFoto').style.display='none';$('bSalvar').textContent='Salvar gasto';$('bCancel').style.display='none'}
+function limpar(){editId=null;foto=null;$('valor').value='';$('data').value=$('dpag').value=hojeISO();$('npar').value=1;$('parcs').innerHTML='';$('coment').value='';audio=null;mostrarAudio();dpagT=false;$('miniatura').style.display=$('bDelFoto').style.display='none';$('bSalvar').textContent='Salvar gasto';$('bCancel').style.display='none'}
 const irGasto=()=>{if(editId)limpar();tela('telaGasto','Novo gasto')};
 $('bNovo').onclick=irGasto;$('bMetas').onclick=()=>tela('telaMetas','Metas');
 $('bCancel').onclick=irGasto;
@@ -39,15 +39,15 @@ $('inGal').onchange=e=>{lerFoto(e.target.files[0]);e.target.value=''};
 
 // ===== salvar / editar =====
 $('bSalvar').onclick=async()=>{const v=parseFloat($('valor').value);
- if(!v||v<=0)return avisar('Informe um valor válido.',false);if(!$('data').value)return avisar('Informe a data.',false);
- const o=editId&&dados.gastos.find(g=>g.id===editId),r={id:editId||Date.now(),grupo:$('grupo').value,categoria:$('categoria').value,valor:v,data:$('data').value,foto,quem:o?o.quem:(dados.quem||'')};
+ if(!v||v<=0)return avisar('Informe um valor válido.',false);if(!$('data').value)return avisar('Informe a data da compra.',false);const n=+$('npar').value,ds=n<2?[$('dpag').value]:[...$('parcs').querySelectorAll('input')].map(x=>x.value);if(ds.some(d=>!d))return avisar('Preencha as datas de pagamento.',false);const parcelas=partir(v,ds);
+ const o=editId&&dados.gastos.find(g=>g.id===editId),r={id:editId||Date.now(),grupo:$('grupo').value,categoria:$('categoria').value,valor:v,data:$('data').value,foto,parcelas,coment:$('coment').value.trim(),audio,quem:o?o.quem:(dados.quem||'')};
  const ed=!!editId;if(ed)dados.gastos=dados.gastos.map(g=>g.id===editId?r:g);else dados.gastos.push(r);
  await guardar();limpar();avisar(ed?'Alterações salvas!':'Gasto salvo!');if(ed){listaEd();tela('telaEd','Editar registros')}};
-function editar(g){editId=g.id;$('grupo').value=g.grupo;listas();if(![...$('categoria').options].some(o=>o.value===g.categoria))$('categoria').add(new Option(g.categoria));$('categoria').value=g.categoria;$('valor').value=g.valor;$('data').value=g.data;foto=g.foto||null;
+function editar(g){editId=g.id;$('grupo').value=g.grupo;listas();if(![...$('categoria').options].some(o=>o.value===g.categoria))$('categoria').add(new Option(g.categoria));$('categoria').value=g.categoria;$('valor').value=g.valor;$('data').value=g.data;const pcs=pc(g);$('dpag').value=pcs[0].d;$('npar').value=pcs.length;parcs(pcs.map(p=>p.d));$('coment').value=g.coment||'';audio=g.audio||null;mostrarAudio();foto=g.foto||null;
  if(foto)mostrarFoto();else $('miniatura').style.display=$('bDelFoto').style.display='none';$('bSalvar').textContent='Salvar alterações';$('bCancel').style.display='block';tela('telaGasto','Editar gasto')}
 function listaEd(){const d=$('listaEd');d.innerHTML=dados.gastos.length?'':'<p>Nenhum registro ainda.</p>';
  [...dados.gastos].sort((a,b)=>a.data<b.data?1:-1).forEach(g=>{const l=document.createElement('div');l.className='item';
-  l.innerHTML=`<span>${g.data.split('-').reverse().join('/')}<br>${g.grupo} - ${g.categoria}<br><b>${reais(g.valor)}</b>${g.foto?' 📷':''}</span><span><button>✏️</button><button>🗑️</button></span>`;
+  l.innerHTML=`<span>${g.data.split('-').reverse().join('/')}<br>${g.grupo} - ${g.categoria}<br><b>${reais(g.valor)}</b>${pc(g).length>1?' em '+pc(g).length+'X':''}${g.foto?' 📷':''}${g.audio?' 🎧':''}</span><span><button>✏️</button><button>🗑️</button></span>`;
   const [e,x]=l.querySelectorAll('button');e.onclick=()=>editar(g);
   x.onclick=async()=>{if(confirm('Apagar este registro?')){dados.gastos=dados.gastos.filter(k=>k.id!==g.id);await guardar();listaEd()}};d.append(l)})}
 
@@ -74,7 +74,7 @@ $('aG').onclick=()=>add('grupos');$('aC').onclick=()=>abrirCat(null);
 $('bExp').onclick=async()=>{const a=$('cDe').value,b=$('cAte').value;if(!a||!b||a>b)return avisar('Confira o período.',false);
  const l=dados.gastos.filter(g=>g.data.slice(0,7)>=a&&g.data.slice(0,7)<=b).sort((x,y)=>x.data<y.data?-1:1);
  const sq={},cod={};[...dados.gastos].sort((x,y)=>x.data<y.data?-1:x.data>y.data?1:x.id-y.id).forEach(g=>{const y=g.data.slice(0,4);sq[y]=(sq[y]||0)+1;cod[g.id]=g.data.replace(/-/g,'')+'-'+String(sq[y]).padStart(3,'0')});
- const csv='\ufeffID;Data;Grupo;Categoria;Valor;Quem registra\n'+l.map(g=>[cod[g.id],g.data,g.grupo,g.categoria,g.valor.toFixed(2).replace('.',','),(g.quem||dados.quem||'').replace(/;/g,',')].join(';')).join('\n');
+ const csv='\ufeffID;Data da compra;Datas dos pagamentos;Parcelas;Grupo;Categoria;Valor;Quem registra;Comentário\n'+l.map(g=>[cod[g.id],g.data,pc(g).map(p=>p.d).join('|'),pc(g).length,g.grupo,g.categoria,g.valor.toFixed(2).replace('.',','),(g.quem||dados.quem||'').replace(/;/g,','),(g.coment||'').replace(/[;\r\n]+/g,' ')].join(';')).join('\n');
  const blob=new Blob([csv],{type:'text/csv'}),nome=hojeISO()+'.csv';
  try{if(window.showSaveFilePicker){const h=await showSaveFilePicker({suggestedName:nome,types:[{description:'CSV',accept:{'text/csv':['.csv']}}]});const w=await h.createWritable();await w.write(blob);await w.close()}else baixar(blob,nome);avisar(`Exportados ${l.length} registros.`)}
  catch(e){if(e.name!=='AbortError'){baixar(blob,nome);avisar('Salvei na pasta Downloads.')}}};
@@ -122,11 +122,11 @@ const quems=()=>[...new Set(dados.gastos.map(qm))];
 function lerCsv(txt){const L=txt.replace(/^\ufeff/,'').split(/\r?\n/).filter(x=>x.trim());if(!L.length)return[];
  const sep=L[0].includes(';')?';':',',cel=l=>l.split(sep).map(x=>x.trim().replace(/^"|"$/g,''));
  let ix={data:0,grupo:1,categoria:2,valor:3,quem:4};
- const out=[];L.forEach(l=>{const c=cel(l),h=c.map(sa);if(h.includes('data')&&h.includes('valor')){ix={data:0,grupo:1,categoria:2,valor:3,quem:4};h.forEach((n,i)=>{if(n.startsWith('quem'))ix.quem=i;else if(n in ix)ix[n]=i});return}
+ const out=[];L.forEach(l=>{const c=cel(l),h=c.map(sa);if(h.some(x=>x.startsWith('data'))&&h.includes('valor')){ix={data:0,grupo:1,categoria:2,valor:3,quem:4};h.forEach((n,i)=>{if(n.startsWith('quem'))ix.quem=i;else if(n.startsWith('data da'))ix.data=i;else if(n.startsWith('datas'))ix.pag=i;else if(n.startsWith('coment'))ix.com=i;else if(n in ix)ix[n]=i});return}
   let d=c[ix.data]||'';const m=d.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);if(m)d=`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;
   let v=(c[ix.valor]||'').replace(/R\$|\s/g,'');v=parseFloat(v.includes(',')?v.replace(/\./g,'').replace(',','.'):v);
   if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||!v||!c[ix.grupo]||!c[ix.categoria])return;
-  out.push({grupo:c[ix.grupo],categoria:c[ix.categoria],valor:v,data:d,quem:c[ix.quem]||''})});return out}
+  out.push({grupo:c[ix.grupo],categoria:c[ix.categoria],valor:v,data:d,quem:c[ix.quem]||'',coment:c[ix.com]||'',parcelas:(ds=>ds.length?partir(v,ds):undefined)((c[ix.pag]||'').split('|').filter(x=>/^\d{4}-\d{2}-\d{2}$/.test(x)))})});return out}
 let modoImp='add';
 $('bImp').onclick=()=>{modoImp='add';$('inCsv').click()};
 $('bImpR').onclick=()=>{modoImp='redef';$('inCsv').click()};
@@ -162,7 +162,7 @@ function lerData(t){t=sa(t);const dd=n=>{const d=new Date();d.setDate(d.getDate(
 function falar(f){const t=sa(f),ps=['grupo','categoria','valor','data'].map(c=>({c,i:t.indexOf(c)})).filter(x=>x.i>=0).sort((a,b)=>a.i-b.i);
  if(!ps.length)return avisar('Não entendi. Diga: categoria alimentação, grupo família, valor 50, data hoje.',false);
  const bad=[],res={};ps.forEach((p,k)=>{const s=t.slice(p.i+p.c.length,k+1<ps.length?ps[k+1].i:t.length).trim();
-  const r=p.c==='grupo'?acha(dados.grupos,s):p.c==='categoria'?acha(dados.categorias,s):p.c==='valor'?lerValor(s):lerData(s);if(r)res[p.c]=r;else bad.push(p.c)});if(res.grupo){$('grupo').value=res.grupo;listas()}for(const k in res)if(k!=='grupo')$(k).value=res[k];
+  const r=p.c==='grupo'?acha(dados.grupos,s):p.c==='categoria'?acha(dados.categorias,s):p.c==='valor'?lerValor(s):lerData(s);if(r)res[p.c]=r;else bad.push(p.c)});if(res.grupo){$('grupo').value=res.grupo;listas()}for(const k in res)if(k!=='grupo')$(k).value=res[k];if(res.data&&!dpagT){$('dpag').value=res.data;parcs()}
  avisar(bad.length?'Não entendi: '+bad.join(', ')+'. Confira os campos.':'Preenchido. Confira e toque em Salvar.',!bad.length)}
 $('bVoz').onclick=()=>{if(!SR)return avisar('Este navegador não aceita voz. Use o Chrome.',false);const r=new SR();r.lang='pt-BR';
  r.onstart=()=>$('bVoz').textContent='🎤 Ouvindo...';r.onend=()=>$('bVoz').textContent='🎤 Preencher por voz';
@@ -170,13 +170,34 @@ $('bVoz').onclick=()=>{if(!SR)return avisar('Este navegador não aceita voz. Use
 
 // ===== tema e quem registra =====
 const TEMA=[['topo','Barra superior'],['fundo','Fundo'],['ouro','Cor de destaque (linha, título e menu)'],['campo','Fundo dos campos'],['botao','Botões'],['txtb','Texto dos botões'],['texto','Texto']];
-const TPAD={topo:'#000000',fundo:'#000000',ouro:'#d4af2d',campo:'#1c1c1c',botao:'#d4af2d',txtb:'#111111',texto:'#f0f0f0'};
+const TPAD={topo:'#000000',fundo:'#000000',ouro:'#d4af2d',campo:'#1c1c1c',botao:'#d4af2d',txtb:'#111111',texto:'#ffffff'};
 const cv=n=>getComputedStyle(document.documentElement).getPropertyValue('--'+n).trim();
 function aplicaTema(){const t={...TPAD,...(dados.tema||{})};for(const k in t)document.documentElement.style.setProperty('--'+k,t[k])}
 function temaUI(){const b=$('temaBox');b.innerHTML='';TEMA.forEach(([k,n])=>{const l=document.createElement('label');l.textContent=n;const i=document.createElement('input');i.type='color';i.value=(dados.tema&&dados.tema[k])||TPAD[k];i.style.cssText='width:100%;height:44px';
  i.oninput=()=>{dados.tema={...(dados.tema||{}),[k]:i.value};aplicaTema()};i.onchange=guardar;l.append(i);b.append(l)})}
 $('bTemaPad').onclick=async()=>{delete dados.tema;aplicaTema();temaUI();await guardar()};
 $('quem').onchange=async()=>{dados.quem=$('quem').value.trim();await guardar()};
+
+// ===== datas, parcelas e comentário =====
+let audio=null,dpagT=false,grav=null,pedacos=[];
+const pc=g=>g.parcelas||[{d:g.data,v:g.valor}];
+const partir=(v,ds)=>{const n=ds.length,vp=Math.floor(v/n*100)/100;return ds.map((d,i)=>({d,v:i<n-1?vp:Math.round((v-vp*(n-1))*100)/100}))};
+function somaMes(iso,k){let [y,m,d]=iso.split('-').map(Number);m+=k;y+=Math.floor((m-1)/12);m=(m-1)%12+1;return y+'-'+String(m).padStart(2,'0')+'-'+String(Math.min(d,new Date(y,m,0).getDate())).padStart(2,'0')}
+function parcs(ds){const n=+$('npar').value,b=$('parcs');b.innerHTML='';if(n<2)return;
+ for(let i=0;i<n;i++){const l=document.createElement('label');l.style.fontWeight='normal';l.textContent=`Pagamento da parcela ${i+1}/${n}`;const x=document.createElement('input');x.type='date';x.value=(ds&&ds[i])||somaMes($('dpag').value||hojeISO(),i);l.append(x);b.append(l)}}
+$('npar').innerHTML=Array.from({length:24},(_,i)=>`<option value="${i+1}">${i+1}X</option>`).join('');
+$('npar').onchange=()=>parcs();
+$('dpag').onchange=()=>{dpagT=true;parcs()};
+$('data').onchange=()=>{if(!dpagT){$('dpag').value=$('data').value;parcs()}};
+function mostrarAudio(){const p=$('player');p.style.display=$('bDelAud').style.display=audio?'block':'none';if(audio)p.src=audio;else p.removeAttribute('src')}
+$('bDelAud').onclick=()=>{audio=null;mostrarAudio()};
+$('bDitar').onclick=()=>{if(!SR)return avisar('Este navegador não aceita ditado. Use o Chrome.',false);const r=new SR();r.lang='pt-BR';
+ r.onstart=()=>$('bDitar').textContent='🎤 Ouvindo...';r.onend=()=>$('bDitar').textContent='🎤 Ditar texto';r.onerror=()=>avisar('Não consegui ouvir. Verifique o microfone.',false);
+ r.onresult=e=>{$('coment').value=($('coment').value+' '+e.results[0][0].transcript).trim()};r.start()};
+$('bGrav').onclick=async()=>{if(grav&&grav.state==='recording')return grav.stop();
+ try{const s=await navigator.mediaDevices.getUserMedia({audio:true});pedacos=[];grav=new MediaRecorder(s);grav.ondataavailable=e=>pedacos.push(e.data);
+  grav.onstop=()=>{s.getTracks().forEach(t=>t.stop());const rd=new FileReader();rd.onload=()=>{audio=rd.result;mostrarAudio()};rd.readAsDataURL(new Blob(pedacos,{type:grav.mimeType}));$('bGrav').textContent='⏺ Gravar áudio'};
+  grav.start();$('bGrav').textContent='⏹ Parar gravação'}catch(e){avisar('Não consegui acessar o microfone.',false)}};
 
 // ===== categorias e grupos =====
 let mcAnt=null,nG=[];
@@ -204,7 +225,7 @@ $('lOk').onclick=async()=>{const n=+$('lQtd').value,a=$('lAno').value,f=g=>g.dat
 
 // ===== instruções =====
 const INS={
-telaGasto:['Novo gasto',[['🎤 Preencher por voz','fale os nomes dos campos e os valores, por exemplo: categoria alimentação, grupo família, valor 50, data hoje. Confira e toque em Salvar.'],['Grupo, Categoria, Valor e Data','escolha nas listas e digite o valor. A data começa em hoje.'],['📷 Tirar foto','abre a câmera para fotografar o comprovante ou a nota fiscal (opcional).'],['🖼️ Galeria','escolhe uma foto que já está no celular (opcional).'],['Salvar gasto','grava o registro. Na edição, o botão vira Salvar alterações.'],['Cancelar edição','aparece só ao editar e descarta as mudanças.'],['Deletar imagem','aparece quando a foto está no formulário. Remove só a foto; toque em Salvar para confirmar.'],['Menu','os botões abaixo da linha dourada trocam de tela: Novo Gasto, Configurações, Exportar/Importar, Editar Registros, Gráficos e Metas.']]],
+telaGasto:['Novo gasto',[['🎤 Preencher por voz','fale os nomes dos campos e os valores, por exemplo: categoria alimentação, grupo família, valor 50, data hoje. Confira e toque em Salvar.'],['Grupo, Categoria e Valor','escolha nas listas e digite o valor total.'],['Data da compra e Data do pagamento','as duas começam em hoje; a do pagamento acompanha a da compra até você mudá-la.'],['Gasto parcelado','padrão 1X. Em 2X ou mais, aparecem as datas das parcelas, sugeridas mês a mês a partir da data do pagamento, e você pode mudar cada uma.'],['Comentário','texto livre. 🎤 Ditar texto transcreve a sua fala. ⏺ Gravar áudio grava a voz; toque de novo para parar. Apagar áudio remove a gravação.'],['📷 Tirar foto','abre a câmera para fotografar o comprovante ou a nota fiscal (opcional).'],['🖼️ Galeria','escolhe uma foto que já está no celular (opcional).'],['Salvar gasto','grava o registro. Na edição, o botão vira Salvar alterações.'],['Cancelar edição','aparece só ao editar e descarta as mudanças.'],['Deletar imagem','aparece quando a foto está no formulário. Remove só a foto; toque em Salvar para confirmar.'],['Menu','os botões abaixo da linha dourada trocam de tela: Novo Gasto, Configurações, Exportar/Importar, Editar Registros, Gráficos e Metas.']]],
 telaEd:['Editar registros',[['Lista','mostra data, grupo, categoria e valor de cada gasto. O 📷 indica que há foto.'],['✏️','abre o registro no formulário para corrigir, inclusive para deletar a imagem. Depois toque em Salvar alterações.'],['🗑️','apaga o registro inteiro.'],['Limpar registros','apaga em massa: escolha o ano e quantos meses, a partir de janeiro, serão apagados. Pede confirmação.']]],
 telaCsv:['Exportar / Importar',[['De e Até','mês e ano inicial e final do período.'],['Exportar CSV','cria uma planilha com os gastos do período. O nome do arquivo é a data de hoje (AAAA-MM-DD) e você escolhe a pasta. Inclui a coluna Quem registra.'],['Exportar backup','salva uma cópia completa, com as fotos, na pasta que você escolher. O Chrome tenta lembrar a última pasta.'],['Restaurar backup','troca todos os dados atuais pelos de um arquivo de backup. Use com cuidado.'],['Adicionar aos registros atuais','lê um CSV (por exemplo, vários empilhados) e acrescenta os registros novos, pulando os que já existem. Cria grupos e categorias que faltarem. CSV não leva fotos.'],['Redefinir tudo com o CSV','apaga todos os registros atuais, com as fotos, e usa só o CSV. Pede confirmação antes.']]],
 telaCfg:['Configurações',[['Grupos','a caixa marcada exibe as categorias do grupo na lista de Categorias; desmarque para esconder. ✏️ renomeia e 🗑️ apaga (os gastos continuam salvos).'],['+ Adicionar Grupo','cria um novo grupo.'],['Categorias','mostram em cinza os grupos a que pertencem. ✏️ abre a janela para renomear, escolher os grupos ou criar um grupo novo. No Novo Gasto, ao escolher o grupo, só aparecem as categorias dele; categorias sem grupo aparecem sempre.'],['+ Adicionar Categoria','cria a categoria e já permite escolher os grupos.'],['Quem registra','seu nome. Ele vai em cada registro novo e na coluna Quem registra do CSV, para juntar planilhas de pessoas diferentes.'],['Tema','escolha as cores da barra superior, do fundo, do destaque dourado, dos campos, dos botões e dos textos. Restaurar cores padrão volta ao preto e dourado.']]],
@@ -218,7 +239,7 @@ document.querySelectorAll('.tela').forEach(s=>{const b=document.createElement('b
 (async()=>{dados=await kv('get','dados');
  if(!dados){const s=localStorage.getItem(CH);dados=s?JSON.parse(s):{grupos:['Michele','Marina','Fernando','Família'],categorias:['Alimentação','Lazer','Transporte','Saúde','Casa','Outros'],gastos:[]};await kv('put','dados',dados)}
  if(dados.temaV!==2){delete dados.tema;dados.temaV=2;await kv('put','dados',dados)}
- $('data').value=hojeISO();listas();aplicaTema();
+ $('data').value=$('dpag').value=hojeISO();listas();aplicaTema();
  if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();
 })();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');

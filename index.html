@@ -6,7 +6,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
 <title>Controle de Gastos</title>
 <style>
-:root{--ouro:#d4af2d;--topo:#000;--fundo:#000;--campo:#1c1c1c;--botao:#d4af2d;--txtb:#111;--texto:#f0f0f0}
+:root{--ouro:#d4af2d;--topo:#000;--fundo:#000;--campo:#1c1c1c;--botao:#d4af2d;--txtb:#111;--texto:#fff}
 *{box-sizing:border-box}body{font-family:Arial,sans-serif;margin:0;background:var(--fundo);color:var(--texto)}
 header{background:var(--topo);padding:10px 12px 6px;border-bottom:2px solid var(--ouro)}
 #marca{display:flex;align-items:center;gap:12px}
@@ -35,6 +35,7 @@ canvas{display:block;margin:0 auto;max-width:100%}
 #modal,#mCat,#mLimp{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9;padding:16px;overflow:auto}
 #modal>div,#mCat>div,#mLimp>div{background:var(--campo);color:var(--texto);border-radius:12px;padding:16px;max-width:480px;margin:0 auto;font-size:15px}
 #modal p{margin:8px 0}
+textarea{width:100%;padding:13px;font-size:16px;border:1px solid #bbb;border-radius:10px;background:var(--campo);color:var(--texto)}
 </style></head><body>
 <header><div id="marca"><img id="logo" src="logo.png" alt=""><h1 id="titulo">Controle de <b>Gastos</b></h1></div><small id="rel">Release 1.1</small></header>
 <nav id="menu">
@@ -49,7 +50,14 @@ canvas{display:block;margin:0 auto;max-width:100%}
 <label for="grupo">Grupo</label><select id="grupo"></select>
 <label for="categoria">Categoria</label><select id="categoria"></select>
 <label for="valor">Valor (R$)</label><input type="number" id="valor" step="0.01" inputmode="decimal" placeholder="0,00">
-<label for="data">Data</label><input type="date" id="data">
+<label for="data">Data da compra</label><input type="date" id="data">
+<label for="dpag">Data do pagamento</label><input type="date" id="dpag">
+<label for="npar">Gasto parcelado</label><select id="npar"></select>
+<div id="parcs"></div>
+<label for="coment">Comentário</label><textarea id="coment" rows="3"></textarea>
+<div class="dois"><button class="btn sec" id="bDitar">🎤 Ditar texto</button><button class="btn sec" id="bGrav">⏺ Gravar áudio</button></div>
+<audio id="player" controls style="display:none;width:100%;margin-top:8px"></audio>
+<button class="btn sec" id="bDelAud" style="display:none">Apagar áudio</button>
 <div class="dois"><button class="btn sec" id="bCam">📷 Tirar foto</button><button class="btn sec" id="bGal">🖼️ Galeria</button></div>
 <input type="file" id="inCam" accept="image/*" capture="environment" hidden>
 <input type="file" id="inGal" accept="image/*" hidden>
