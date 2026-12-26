@@ -13,10 +13,10 @@ function avisar(t,ok=true){const a=$('aviso');a.textContent=t;a.style.display='b
 function baixar(b,n){const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 
 // ===== telas =====
-const tela=(id,t)=>{document.querySelectorAll('.tela').forEach(s=>s.classList.remove('ativa'));$(id).classList.add('ativa');$('sub').textContent=t};
+const tela=(id,t)=>{document.querySelectorAll('.tela').forEach(s=>s.classList.remove('ativa'));$(id).classList.add('ativa');document.querySelectorAll('#menu button').forEach(b=>b.classList.toggle('on',b.dataset.t===id))};
 function limpar(){editId=null;foto=null;$('valor').value='';$('data').value=hojeISO();$('miniatura').style.display=$('bDelFoto').style.display='none';$('bSalvar').textContent='Salvar gasto';$('bCancel').style.display='none'}
 const irGasto=()=>{if(editId)limpar();tela('telaGasto','Novo gasto')};
-document.querySelectorAll('.volta').forEach(b=>b.onclick=irGasto);
+$('bNovo').onclick=irGasto;$('bMetas').onclick=()=>tela('telaMetas','Metas');
 $('bCancel').onclick=irGasto;
 $('bEd').onclick=()=>{listaEd();tela('telaEd','Editar registros')};
 $('bCfg').onclick=()=>{cfg();tela('telaCfg','Configurações')};
@@ -61,7 +61,8 @@ $('aG').onclick=()=>add('grupos');$('aC').onclick=()=>add('categorias');
 // ===== exportar CSV =====
 $('bExp').onclick=async()=>{const a=$('cDe').value,b=$('cAte').value;if(!a||!b||a>b)return avisar('Confira o período.',false);
  const l=dados.gastos.filter(g=>g.data.slice(0,7)>=a&&g.data.slice(0,7)<=b).sort((x,y)=>x.data<y.data?-1:1);
- const csv='\ufeffData;Grupo;Categoria;Valor;Quem registra\n'+l.map(g=>[g.data,g.grupo,g.categoria,g.valor.toFixed(2).replace('.',','),(g.quem||dados.quem||'').replace(/;/g,',')].join(';')).join('\n');
+ const sq={},cod={};[...dados.gastos].sort((x,y)=>x.data<y.data?-1:x.data>y.data?1:x.id-y.id).forEach(g=>{const y=g.data.slice(0,4);sq[y]=(sq[y]||0)+1;cod[g.id]=g.data.replace(/-/g,'')+'-'+String(sq[y]).padStart(3,'0')});
+ const csv='\ufeffID;Data;Grupo;Categoria;Valor;Quem registra\n'+l.map(g=>[cod[g.id],g.data,g.grupo,g.categoria,g.valor.toFixed(2).replace('.',','),(g.quem||dados.quem||'').replace(/;/g,',')].join(';')).join('\n');
  const blob=new Blob([csv],{type:'text/csv'}),nome=hojeISO()+'.csv';
  try{if(window.showSaveFilePicker){const h=await showSaveFilePicker({suggestedName:nome,types:[{description:'CSV',accept:{'text/csv':['.csv']}}]});const w=await h.createWritable();await w.write(blob);await w.close()}else baixar(blob,nome);avisar(`Exportados ${l.length} registros.`)}
  catch(e){if(e.name!=='AbortError'){baixar(blob,nome);avisar('Salvei na pasta Downloads.')}}};
@@ -108,9 +109,8 @@ const qm=g=>g.quem||'(sem nome)';
 const quems=()=>[...new Set(dados.gastos.map(qm))];
 function lerCsv(txt){const L=txt.replace(/^\ufeff/,'').split(/\r?\n/).filter(x=>x.trim());if(!L.length)return[];
  const sep=L[0].includes(';')?';':',',cel=l=>l.split(sep).map(x=>x.trim().replace(/^"|"$/g,''));
- const ix={data:0,grupo:1,categoria:2,valor:3,quem:4},h=cel(L[0]).map(sa);
- if(h[0]==='data')h.forEach((n,i)=>{if(n.startsWith('quem'))ix.quem=i;else if(n in ix)ix[n]=i});
- const out=[];L.forEach(l=>{const c=cel(l);if(sa(c[ix.data]||'')==='data')return;
+ let ix={data:0,grupo:1,categoria:2,valor:3,quem:4};
+ const out=[];L.forEach(l=>{const c=cel(l),h=c.map(sa);if(h.includes('data')&&h.includes('valor')){ix={data:0,grupo:1,categoria:2,valor:3,quem:4};h.forEach((n,i)=>{if(n.startsWith('quem'))ix.quem=i;else if(n in ix)ix[n]=i});return}
   let d=c[ix.data]||'';const m=d.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);if(m)d=`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;
   let v=(c[ix.valor]||'').replace(/R\$|\s/g,'');v=parseFloat(v.includes(',')?v.replace(/\./g,'').replace(',','.'):v);
   if(!/^\d{4}-\d{2}-\d{2}$/.test(d)||!v||!c[ix.grupo]||!c[ix.categoria])return;
@@ -157,8 +157,8 @@ $('bVoz').onclick=()=>{if(!SR)return avisar('Este navegador não aceita voz. Use
  r.onerror=()=>avisar('Não consegui ouvir. Verifique a permissão do microfone.',false);r.onresult=e=>falar(e.results[0][0].transcript);r.start()};
 
 // ===== tema e quem registra =====
-const TEMA=[['topo','Barra superior'],['fundo','Fundo'],['rodape','Faixa do título'],['campo','Fundo dos campos'],['botao','Botões'],['txtb','Texto dos botões'],['texto','Texto']];
-const TPAD={topo:'#2e7d32',fundo:'#f4f6f4',rodape:'#2e7d32',campo:'#ffffff',botao:'#2e7d32',txtb:'#ffffff',texto:'#222222'};
+const TEMA=[['topo','Barra superior'],['fundo','Fundo'],['ouro','Cor de destaque (linha, título e menu)'],['campo','Fundo dos campos'],['botao','Botões'],['txtb','Texto dos botões'],['texto','Texto']];
+const TPAD={topo:'#000000',fundo:'#0b0b0b',ouro:'#d4af2d',campo:'#1c1c1c',botao:'#d4af2d',txtb:'#111111',texto:'#f0f0f0'};
 const cv=n=>getComputedStyle(document.documentElement).getPropertyValue('--'+n).trim();
 function aplicaTema(){const t={...TPAD,...(dados.tema||{})};for(const k in t)document.documentElement.style.setProperty('--'+k,t[k])}
 function temaUI(){const b=$('temaBox');b.innerHTML='';TEMA.forEach(([k,n])=>{const l=document.createElement('label');l.textContent=n;const i=document.createElement('input');i.type='color';i.value=(dados.tema&&dados.tema[k])||TPAD[k];i.style.cssText='width:100%;height:44px';
@@ -168,14 +168,15 @@ $('quem').onchange=async()=>{dados.quem=$('quem').value.trim();await guardar()};
 
 // ===== instruções =====
 const INS={
-telaGasto:['Novo gasto',[['🎤 Preencher por voz','fale os nomes dos campos e os valores, por exemplo: categoria alimentação, grupo família, valor 50, data hoje. Confira e toque em Salvar.'],['Grupo, Categoria, Valor e Data','escolha nas listas e digite o valor. A data começa em hoje.'],['📷 Tirar foto','abre a câmera para fotografar o comprovante ou a nota fiscal (opcional).'],['🖼️ Galeria','escolhe uma foto que já está no celular (opcional).'],['Salvar gasto','grava o registro. Na edição, o botão vira Salvar alterações.'],['Cancelar edição','aparece só ao editar e descarta as mudanças.'],['Deletar imagem','aparece quando a foto está no formulário. Remove só a foto; toque em Salvar para confirmar.'],['Botões do topo','📊 Gráficos, 📝 Editar registros, 📤 Exportar e ⚙️ Configurações.']]],
+telaGasto:['Novo gasto',[['🎤 Preencher por voz','fale os nomes dos campos e os valores, por exemplo: categoria alimentação, grupo família, valor 50, data hoje. Confira e toque em Salvar.'],['Grupo, Categoria, Valor e Data','escolha nas listas e digite o valor. A data começa em hoje.'],['📷 Tirar foto','abre a câmera para fotografar o comprovante ou a nota fiscal (opcional).'],['🖼️ Galeria','escolhe uma foto que já está no celular (opcional).'],['Salvar gasto','grava o registro. Na edição, o botão vira Salvar alterações.'],['Cancelar edição','aparece só ao editar e descarta as mudanças.'],['Deletar imagem','aparece quando a foto está no formulário. Remove só a foto; toque em Salvar para confirmar.'],['Menu','os botões abaixo da linha dourada trocam de tela: Novo Gasto, Configurações, Exportar/Importar, Editar Registros, Gráficos e Metas.']]],
 telaEd:['Editar registros',[['Lista','mostra data, grupo, categoria e valor de cada gasto. O 📷 indica que há foto.'],['✏️','abre o registro no formulário para corrigir, inclusive para deletar a imagem. Depois toque em Salvar alterações.'],['🗑️','apaga o registro inteiro.']]],
 telaCsv:['Exportar / Importar',[['De e Até','mês e ano inicial e final do período.'],['Exportar CSV','cria uma planilha com os gastos do período. O nome do arquivo é a data de hoje (AAAA-MM-DD) e você escolhe a pasta. Inclui a coluna Quem registra.'],['Exportar backup','salva uma cópia completa, com as fotos, na pasta que você escolher. O Chrome tenta lembrar a última pasta.'],['Restaurar backup','troca todos os dados atuais pelos de um arquivo de backup. Use com cuidado.'],['Adicionar aos registros atuais','lê um CSV (por exemplo, vários empilhados) e acrescenta os registros novos, pulando os que já existem. Cria grupos e categorias que faltarem. CSV não leva fotos.'],['Redefinir tudo com o CSV','apaga todos os registros atuais, com as fotos, e usa só o CSV. Pede confirmação antes.']]],
-telaCfg:['Configurações',[['Grupos e Categorias','✏️ renomeia (os gastos antigos acompanham o novo nome) e 🗑️ apaga (os gastos continuam salvos).'],['+ Adicionar','cria um novo grupo ou categoria.'],['Quem registra','seu nome. Ele vai em cada registro novo e na coluna Quem registra do CSV, para juntar planilhas de pessoas diferentes.'],['Tema','escolha as cores da barra superior, do fundo, da faixa do título, dos campos, dos botões e dos textos. Restaurar cores padrão volta ao verde original.']]],
+telaCfg:['Configurações',[['Grupos e Categorias','✏️ renomeia (os gastos antigos acompanham o novo nome) e 🗑️ apaga (os gastos continuam salvos).'],['+ Adicionar','cria um novo grupo ou categoria.'],['Quem registra','seu nome. Ele vai em cada registro novo e na coluna Quem registra do CSV, para juntar planilhas de pessoas diferentes.'],['Tema','escolha as cores da barra superior, do fundo, do destaque dourado, dos campos, dos botões e dos textos. Restaurar cores padrão volta ao preto e dourado.']]],
+telaMetas:['Metas',[['Metas','tela em construção: em breve você define tetos de gastos por grupo e categoria.']]],
 telaRel:['Gráficos',[['Ano inteiro, 3, 6, 9, 12 meses e Personalizado','períodos da pizza e das barras, cada parte com os seus botões. Em Personalizado você escolhe De e Até.'],['Por categoria / Por grupo','muda o que a pizza mostra.'],['Grupos e Categorias','listas com marcas para filtrar o gráfico de barras. Todos marca ou desmarca tudo.'],['Barras: período','Ano inteiro mostra janeiro a dezembro; os meses contam até o mês atual; Personalizado aceita até 12 meses.'],['Mês a mês / Acumulado','barras do total de cada mês ou da soma ao longo do período.'],['Quem registra','filtro por pessoa, com os nomes da coluna Quem registra dos registros. Vale para a pizza e para as barras.']]]};
 function instr(id){const[t,l]=INS[id];$('mTit').textContent='Instruções: '+t;$('mTxt').innerHTML=l.map(([b,x])=>`<p><b>${b}:</b> ${x}</p>`).join('');$('modal').style.display='block'}
 $('mVolta').onclick=()=>$('modal').style.display='none';
-document.querySelectorAll('.tela').forEach(s=>{const b=document.createElement('button');b.className='btn sec';b.textContent='ℹ️ Instruções';b.onclick=()=>instr(s.id);const v=s.querySelector('.volta');if(v){const d=document.createElement('div');d.className='dois';v.before(d);d.append(v,b)}else s.append(b)});
+document.querySelectorAll('.tela').forEach(s=>{const b=document.createElement('button');b.className='btn sec';b.textContent='ℹ️ Instruções';b.onclick=()=>instr(s.id);s.id==='telaGasto'?s.append(b):s.prepend(b)});
 
 // ===== início =====
 (async()=>{dados=await kv('get','dados');

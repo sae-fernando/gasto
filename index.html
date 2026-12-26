@@ -1,24 +1,32 @@
 <!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#2e7d32">
+<meta name="theme-color" content="#000000">
 <link rel="manifest" href="manifest.json">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
 <title>Controle de Gastos</title>
 <style>
-:root{--topo:#2e7d32;--fundo:#f4f6f4;--rodape:#2e7d32;--campo:#fff;--botao:#2e7d32;--txtb:#fff;--texto:#222}
+:root{--ouro:#d4af2d;--topo:#000;--fundo:#0b0b0b;--campo:#1c1c1c;--botao:#d4af2d;--txtb:#111;--texto:#f0f0f0}
 *{box-sizing:border-box}body{font-family:Arial,sans-serif;margin:0;background:var(--fundo);color:var(--texto)}
-header{background:var(--topo);color:#fff;padding:12px;display:flex;flex-wrap:nowrap;align-items:center;justify-content:space-between;gap:8px}
-header h1{font-size:17px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}header div{display:flex;flex-shrink:0}header button{background:0;border:0;color:#fff;font-size:21px;margin-left:2px;padding:6px}
+header{background:var(--topo);padding:10px 12px 6px;border-bottom:2px solid var(--ouro)}
+#marca{display:flex;align-items:center;gap:12px}
+#logo{width:48px;height:auto;border-radius:10px}
+header h1{font-family:'Cinzel','Playfair Display','Didot','Bodoni MT',Georgia,serif;font-size:19px;margin:0;color:#f2f2f2;font-weight:600;letter-spacing:.5px}
+header h1 b{color:var(--ouro);font-size:27px;font-weight:700}
+#rel{display:block;font-size:10px;color:#9a9a9a;margin-top:4px}
+#menu{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:10px 12px;background:var(--topo)}
+#menu button{padding:10px 4px;font-size:13px;border-radius:10px;border:1px solid var(--ouro);background:transparent;color:var(--ouro);font-weight:bold}
+#menu button.on{background:var(--ouro);color:#111}
 main{padding:16px;max-width:480px;margin:0 auto}.tela{display:none}.tela.ativa{display:block}
 label{display:block;margin:12px 0 6px;font-weight:bold}
 select,input[type=number],input[type=date],input[type=month],input[type=text]{width:100%;padding:13px;font-size:16px;border:1px solid #bbb;border-radius:10px;background:var(--campo);color:var(--texto)}
 .btn{width:100%;padding:15px;font-size:17px;border:0;border-radius:12px;margin-top:12px;background:var(--botao);color:var(--txtb)}
 .dois{display:flex;gap:8px}.dois .btn{flex:1}
 #miniatura{max-width:100%;margin-top:10px;border-radius:10px;display:none}
-#aviso{margin-bottom:10px;padding:10px;border-radius:8px;display:none}
+#aviso{color:#111;margin-bottom:10px;padding:10px;border-radius:8px;display:none}
 .item{display:flex;align-items:center;justify-content:space-between;background:var(--campo);padding:10px;border-radius:10px;margin-top:8px;font-size:14px}
 .item button{border:0;background:0;font-size:20px}
-.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.chip{padding:9px 13px;border-radius:20px;background:#ddd;border:0}.chip.sel{background:var(--botao);color:var(--txtb)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.chip{padding:9px 13px;border-radius:20px;background:#2a2a2a;color:#ddd;border:0}.chip.sel{background:var(--botao);color:var(--txtb)}
 details{background:var(--campo);border:1px solid #bbb;border-radius:10px;padding:10px;margin-bottom:8px}
 details label{font-weight:normal;margin:6px 0}
 canvas{display:block;margin:0 auto;max-width:100%}
@@ -27,14 +35,12 @@ canvas{display:block;margin:0 auto;max-width:100%}
 #modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9;padding:16px;overflow:auto}
 #modal>div{background:var(--campo);color:var(--texto);border-radius:12px;padding:16px;max-width:480px;margin:0 auto;font-size:15px}
 #modal p{margin:8px 0}
-#sub{background:var(--rodape);color:#fff;padding:8px 16px;font-size:15px;font-weight:bold}
 </style></head><body>
-<header><h1 id="titulo">Controle de Gastos</h1><div>
-<button id="bRel" title="Gráficos" aria-label="Gráficos">📊</button>
-<button id="bEd" title="Editar registros" aria-label="Editar registros">📝</button>
-<button id="bCsv" title="Exportar" aria-label="Exportar">📤</button>
-<button id="bCfg" title="Configurações" aria-label="Configurações">⚙️</button></div></header>
-<div id="sub">Novo gasto</div>
+<header><div id="marca"><img id="logo" src="logo.png" alt=""><h1 id="titulo">Controle de <b>Gastos</b></h1></div><small id="rel">Release 1.1</small></header>
+<nav id="menu">
+<button id="bNovo" data-t="telaGasto" class="on">Novo Gasto</button><button id="bCfg" data-t="telaCfg">Configurações</button><button id="bCsv" data-t="telaCsv">Exportar/Importar</button>
+<button id="bEd" data-t="telaEd">Editar Registros</button><button id="bRel" data-t="telaRel">Gráficos</button><button id="bMetas" data-t="telaMetas">Metas</button>
+</nav>
 <main>
 <div id="aviso"></div>
 
@@ -54,12 +60,10 @@ canvas{display:block;margin:0 auto;max-width:100%}
 </section>
 
 <section id="telaEd" class="tela">
-<button class="btn sec volta">← Voltar</button>
 <div id="listaEd"></div>
 </section>
 
 <section id="telaCsv" class="tela">
-<button class="btn sec volta">← Voltar</button>
 <h2>Planilha (CSV)</h2>
 <label for="cDe">De (mês e ano)</label><input type="month" id="cDe">
 <label for="cAte">Até (mês e ano)</label><input type="month" id="cAte">
@@ -75,7 +79,6 @@ canvas{display:block;margin:0 auto;max-width:100%}
 </section>
 
 <section id="telaCfg" class="tela">
-<button class="btn sec volta">← Voltar</button>
 <h2>Grupos</h2><div id="lG"></div><button class="btn sec" id="aG">+ Adicionar grupo</button>
 <h2>Categorias</h2><div id="lC"></div><button class="btn sec" id="aC">+ Adicionar categoria</button>
 <h2>Quem registra</h2>
@@ -86,7 +89,6 @@ canvas{display:block;margin:0 auto;max-width:100%}
 </section>
 
 <section id="telaRel" class="tela">
-<button class="btn sec volta">← Voltar</button>
 <details id="fQ"></details>
 <h2>Pizza</h2>
 <div class="chips" id="chPer"><button class="chip" data-v="ano">Ano inteiro</button><button class="chip sel" data-v="3">3 meses</button><button class="chip" data-v="6">6 meses</button><button class="chip" data-v="9">9 meses</button><button class="chip" data-v="12">12 meses</button><button class="chip" data-v="custom">Personalizado</button></div>
@@ -104,6 +106,7 @@ canvas{display:block;margin:0 auto;max-width:100%}
 <h3 id="totBarras"></h3>
 <canvas id="barras" width="320" height="260"></canvas>
 </section>
+<section id="telaMetas" class="tela"><p>Tela em construção: em breve você define aqui os tetos de gastos por grupo e categoria.</p></section>
 </main>
 <div id="modal"><div><h2 id="mTit"></h2><div id="mTxt"></div><button class="btn ok" id="mVolta">← Voltar</button></div></div>
 <script src="app.js"></script>
