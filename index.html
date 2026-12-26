@@ -4,18 +4,18 @@
 <meta name="theme-color" content="#000000">
 <link rel="manifest" href="manifest.json">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&display=swap" rel="stylesheet">
-<title>Controle de Gastos</title>
+<title>Controle Financeiro</title>
 <style>
 :root{--ouro:#d4af2d;--topo:#000;--fundo:#000;--campo:#1c1c1c;--botao:#d4af2d;--txtb:#111;--texto:#fff}
 *{box-sizing:border-box}body{font-family:Arial,sans-serif;margin:0;background:var(--fundo);color:var(--texto)}
 header{background:var(--topo);padding:10px 12px 6px;border-bottom:2px solid var(--ouro)}
 #marca{display:flex;align-items:center;gap:12px}
 #logo{width:48px;height:auto;border-radius:10px}
-header h1{font-family:'Cinzel','Playfair Display','Didot','Bodoni MT',Georgia,serif;font-size:19px;margin:0;color:#f2f2f2;font-weight:600;letter-spacing:.5px}
+header h1{font-family:'Cinzel','Playfair Display','Didot','Bodoni MT',Georgia,serif;font-size:18px;margin:0;color:var(--ouro);font-weight:700;letter-spacing:.5px}
 header h1 b{color:var(--ouro);font-size:27px;font-weight:700}
 #rel{display:block;font-size:10px;color:#9a9a9a;margin-top:4px}
-#menu{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:10px 12px;background:var(--topo)}
-#menu button{padding:10px 4px;font-size:13px;border-radius:10px;border:1px solid var(--ouro);background:transparent;color:var(--ouro);font-weight:bold}
+#menu{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:10px 12px;background:var(--topo)}
+#menu button{padding:10px 2px;font-size:12px;border-radius:10px;border:1px solid var(--ouro);background:transparent;color:var(--ouro);font-weight:bold}
 #menu button.on{background:var(--ouro);color:#111}
 main{padding:16px;max-width:480px;margin:0 auto}.tela{display:none}.tela.ativa{display:block}
 label{display:block;margin:12px 0 6px;font-weight:bold}
@@ -32,15 +32,15 @@ details label{font-weight:normal;margin:6px 0}
 canvas{display:block;margin:0 auto;max-width:100%}
 .cor{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px}
 .item .di{font-size:13px;background:#ffebee;border-radius:8px;padding:6px 10px;margin-top:6px}
-#modal,#mCat,#mLimp{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9;padding:16px;overflow:auto}
-#modal>div,#mCat>div,#mLimp>div{background:var(--campo);color:var(--texto);border-radius:12px;padding:16px;max-width:480px;margin:0 auto;font-size:15px}
+#modal,#mCat,#mLimp,#mRec{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9;padding:16px;overflow:auto}
+#modal>div,#mCat>div,#mLimp>div,#mRec>div{background:var(--campo);color:var(--texto);border-radius:12px;padding:16px;max-width:480px;margin:0 auto;font-size:15px}
 #modal p{margin:8px 0}
 textarea{width:100%;padding:13px;font-size:16px;border:1px solid #bbb;border-radius:10px;background:var(--campo);color:var(--texto)}
 </style></head><body>
-<header><div id="marca"><img id="logo" src="logo.png" alt=""><h1 id="titulo">Controle de <b>Gastos</b></h1></div><small id="rel">Release 1.1</small></header>
+<header><div id="marca"><img id="logo" src="logo.png" alt=""><h1 id="titulo">Controle Financeiro</h1></div><small id="rel">Release 1.1</small></header>
 <nav id="menu">
-<button id="bNovo" data-t="telaGasto" class="on">Novo Gasto</button><button id="bCfg" data-t="telaCfg">Configurações</button><button id="bCsv" data-t="telaCsv">Exportar/Importar</button>
-<button id="bEd" data-t="telaEd">Editar Registros</button><button id="bRel" data-t="telaRel">Gráficos</button><button id="bMetas" data-t="telaMetas">Metas</button>
+<button id="bNovo" data-t="telaGasto" class="on">Novo Gasto</button><button id="bCfg" data-t="telaCfg">Configurações</button><button id="bCsv" data-t="telaCsv">Exportar</button><button id="bImpT" data-t="telaImp">Importar</button>
+<button id="bEd" data-t="telaEd">Editar Registros</button><button id="bRel" data-t="telaRel">Gráficos</button><button id="bMetas" data-t="telaMetas">Metas</button><button id="bRec" data-t="telaRec">Receitas</button>
 </nav>
 <main>
 <div id="aviso"></div>
@@ -78,12 +78,15 @@ textarea{width:100%;padding:13px;font-size:16px;border:1px solid #bbb;border-rad
 <button class="btn ok" id="bExp">Exportar CSV</button>
 <h2>Backup completo</h2>
 <button class="btn sec" id="bBkp">Exportar backup</button>
-<button class="btn sec" id="bRes">Restaurar backup</button>
-<input type="file" id="inBkp" accept="application/json" hidden>
+</section>
+<section id="telaImp" class="tela">
 <h2>Importar CSV</h2>
 <button class="btn sec" id="bImp">Adicionar aos registros atuais</button>
 <button class="btn sec" id="bImpR">Redefinir tudo com o CSV</button>
 <input type="file" id="inCsv" accept=".csv,text/csv,text/plain" hidden>
+<h2>Restaurar backup</h2>
+<button class="btn sec" id="bRes">Restaurar backup</button>
+<input type="file" id="inBkp" accept="application/json" hidden>
 </section>
 
 <section id="telaCfg" class="tela">
@@ -126,7 +129,12 @@ textarea{width:100%;padding:13px;font-size:16px;border:1px solid #bbb;border-rad
 <div id="metasGraf"></div>
 </section>
 <section id="telaMetas" class="tela"><p style="font-size:13px;color:#9a9a9a">Defina o teto de gastos de cada grupo e categoria e escolha se ele é mensal ou anual. Salva sozinho ao sair do campo. Deixe em branco para não ter meta.</p><div id="metasBox"></div></section>
+<section id="telaRec" class="tela"><div id="recBox"></div></section>
 </main>
+<div id="mRec"><div><h2 id="mrT"></h2>
+<label for="mrV">Valor (R$)</label><input type="number" id="mrV" step="0.01" inputmode="decimal">
+<label for="mrD">Data de recebimento</label><input type="date" id="mrD">
+<button class="btn ok" id="mrOk">Salvar</button><button class="btn sec" id="mrNo">Cancelar</button></div></div>
 <div id="mCat"><div><h2 id="mcT"></h2>
 <label for="mcN">Nome da categoria</label><input type="text" id="mcN">
 <label>Grupos desta categoria</label><div id="mcG"></div>
