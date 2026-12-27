@@ -18,7 +18,8 @@ header h1{font-family:'Cinzel','Playfair Display','Didot','Bodoni MT',Georgia,se
 #menu.aberto{display:flex}
 #menu button{padding:12px;font-size:15px;text-align:left;border-radius:10px;border:1px solid var(--ouro);background:transparent;color:var(--ouro);font-weight:bold}
 #menu button.on{background:var(--ouro);color:#111}
-.chk{display:flex;align-items:center;gap:8px;font-weight:normal;margin:8px 0}.chk input{width:auto;margin:0}body{font-family:Arial,sans-serif;margin:0;background:var(--fundo);color:var(--texto)}
+.chk{display:flex;align-items:center;gap:8px;font-weight:normal;margin:8px 0}.chk input{width:auto;margin:0}
+.g2,.g3{display:grid;gap:6px;align-items:start}.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}.g2 summary,.g3 summary{font-size:13px}body{font-family:Arial,sans-serif;margin:0;background:var(--fundo);color:var(--texto)}
 main{padding:16px;max-width:480px;margin:0 auto}.tela{display:none}.tela.ativa{display:block}
 label{display:block;margin:12px 0 6px;font-weight:bold}
 select,input[type=number],input[type=date],input[type=month],input[type=text]{width:100%;padding:13px;font-size:16px;border:1px solid #bbb;border-radius:10px;background:var(--campo);color:var(--texto)}
@@ -70,6 +71,7 @@ textarea{width:100%;padding:13px;font-size:16px;border:1px solid #bbb;border-rad
 </section>
 
 <section id="telaEd" class="tela">
+<div class="g2"><details id="eG"></details><details id="eC"></details><details id="eA"></details><details id="eM"></details></div>
 <div id="listaEd"></div>
 </section>
 
@@ -109,7 +111,8 @@ textarea{width:100%;padding:13px;font-size:16px;border:1px solid #bbb;border-rad
 <details id="fQ"></details>
 <h2>Análises</h2>
 <div class="chips" id="chOpcP"><button class="chip sel" data-v="tot">Gastos Totais</button><button class="chip" data-v="pas">Gastos passados</button><button class="chip" data-v="fut">Gastos futuros</button></div>
-<div class="chips" id="chPer"><button class="chip" data-v="ano">Ano inteiro</button><button class="chip sel" data-v="3">3 meses</button><button class="chip" data-v="6">6 meses</button><button class="chip" data-v="9">9 meses</button><button class="chip" data-v="12">12 meses</button><button class="chip" data-v="custom">Personalizado</button></div>
+<label>Meses analisados: <b id="pn">3</b></label><input type="range" id="pSl" min="1" max="24" value="3" style="width:100%">
+<div class="chips"><button class="chip" id="pCus">Período personalizado</button></div>
 <div id="cust" style="display:none"><label for="dtIni">De</label><input type="month" id="dtIni"><label for="dtFim">Até</label><input type="month" id="dtFim"></div>
 <div class="chips" id="chVis"><button class="chip sel" data-v="categoria">Por categoria</button><button class="chip" data-v="grupo">Por grupo</button></div>
 <h3 id="totalPer"></h3>
@@ -118,7 +121,7 @@ textarea{width:100%;padding:13px;font-size:16px;border:1px solid #bbb;border-rad
 <h2>Gastos por mês</h2>
 <details id="fG"></details><details id="fC"></details>
 <div class="chips" id="chOpcB"><button class="chip sel" data-v="tot">Gastos Totais</button><button class="chip" data-v="pas">Gastos passados</button><button class="chip" data-v="fut">Gastos futuros</button></div>
-<div class="chips" id="chN"><button class="chip" data-v="ano">Ano inteiro</button><button class="chip" data-v="3">3 meses</button><button class="chip" data-v="6">6 meses</button><button class="chip" data-v="9">9 meses</button><button class="chip sel" data-v="12">12 meses</button><button class="chip" data-v="custom">Personalizado</button></div>
+<div class="chips"><button class="chip" id="bCusBtn">Período personalizado</button></div>
 <div id="bCust" style="display:none"><label for="bDe">De</label><input type="month" id="bDe">
 <label for="bAte">Até (máximo 12 meses)</label><input type="month" id="bAte"></div>
 <div class="chips" id="chModo"><button class="chip sel" data-v="mensal">Mês a mês</button><button class="chip" data-v="acum">Acumulado</button></div>
@@ -132,16 +135,18 @@ textarea{width:100%;padding:13px;font-size:16px;border:1px solid #bbb;border-rad
 <div class="chips" id="chMP"><button class="chip sel" data-v="m">Metas mensais</button><button class="chip" data-v="a">Metas anuais</button></div>
 <div class="dois"><select id="mAno" style="flex:1"></select><select id="mMes" style="flex:1"></select></div>
 <p style="font-size:12px;color:#9a9a9a">Dourado: gasto. Cinza: falta para a meta. Vermelho: acima da meta. Linha branca: a meta.</p>
+<canvas id="metasPie" width="300" height="300" style="display:none"></canvas><div id="metasPieLeg"></div>
 <div id="metasGraf"></div>
 <h2 id="hRB">Receitas Brutas</h2><div id="gRB"></div>
 <h2 id="hRL">Receitas Líquidas</h2><div id="gRL"></div>
-<h2>Receitas Brutas X Líquidas</h2><div id="gBL"></div>
+<h2 id="hBL">Receitas Brutas X Líquidas</h2><div id="gBL"></div>
 <h2>Receitas X Gastos</h2><div id="gRX"></div>
 </section>
 <section id="telaMetas" class="tela"><div id="metasBox"></div></section>
 <section id="telaRec" class="tela"><div id="recBox"></div></section>
 </main>
 <div id="mRec"><div><h2 id="mrT"></h2>
+<label for="mrN">Nome da receita</label><input type="text" id="mrN" placeholder="Ex.: Salário"><div id="mrNomes"></div>
 <label for="mrV">Valor (R$)</label><input type="number" id="mrV" step="0.01" inputmode="decimal">
 <label for="mrD">Data de recebimento</label><input type="date" id="mrD">
 <button class="btn ok" id="mrOk">Salvar</button><button class="btn sec" id="mrNo">Cancelar</button></div></div>

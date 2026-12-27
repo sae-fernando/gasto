@@ -20,7 +20,7 @@ function limpar(){editId=null;foto=null;$('valor').value='';$('data').value=$('d
 const irGasto=()=>{if(editId)limpar();tela('telaGasto','Novo gasto')};
 $('bNovo').onclick=irGasto;$('bMenu').onclick=()=>$('menu').classList.toggle('aberto');$('bMetas').onclick=()=>{metasUI();tela('telaMetas','Metas')};$('bImpT').onclick=()=>tela('telaImp','Importar');$('bRec').onclick=()=>{recUI();tela('telaRec','Receitas')};
 $('bCancel').onclick=irGasto;
-$('bEd').onclick=()=>{listaEd();tela('telaEd','Editar registros')};
+$('bEd').onclick=()=>{filtrosEd();listaEd();tela('telaEd','Editar registros')};
 $('bCfg').onclick=()=>{cfg();tela('telaCfg','Configurações')};
 $('bCsv').onclick=()=>{if(!$('cDe').value)$('cDe').value=new Date().getFullYear()+'-01';if(!$('cAte').value)$('cAte').value=ym(new Date());tela('telaCsv','Exportar')};
 $('bRel').onclick=()=>{filtro('fG','grupos');filtro('fC','categorias');filtro('fQ','quem');if(!$('bDe').value){$('bAte').value=ym(new Date());$('bDe').value=mk(ym(new Date()),-11)}tela('telaRel','Gráficos');pizza();barras();aplicaModoRec();fillMetas();metasGraf();filtro('gRXG','grupos',()=>desenhaG('gRX'));filtro('gRXC','categorias',()=>desenhaG('gRX'));['gRB','gRL','gBL','gRX'].forEach(desenhaG)};
@@ -47,8 +47,10 @@ $('bSalvar').onclick=async()=>{const v=parseFloat($('valor').value);
  await guardar();limpar();if(ed)avisar('Alterações salvas!');else{const b=$('bSalvar');b.style.background='#2e7d32';b.style.color='#fff';b.textContent='Novo Gasto salvo!';setTimeout(()=>{b.style.background=b.style.color='';b.textContent='Salvar gasto'},3000)}if(ed){listaEd();tela('telaEd','Editar registros')}};
 function editar(g){editId=g.id;$('grupo').value=g.grupo;listas();if(![...$('categoria').options].some(o=>o.value===g.categoria))$('categoria').add(new Option(g.categoria));$('categoria').value=g.categoria;$('valor').value=g.valor;$('data').value=g.data;const pcs=pc(g);$('dpag').value=pcs[0].d;$('tP').checked=pcs.length>1;$('tU').checked=pcs.length<2;$('mT').checked=pcs.length>1;$('mP').checked=false;if(pcs.length>1)$('npar').value=pcs.length;$('blocoP').style.display=pcs.length>1?'block':'none';parcs(pcs.map(p=>p.d));$('coment').value=g.coment||'';audio=g.audio||null;mostrarAudio();foto=g.foto||null;
  if(foto)mostrarFoto();else $('miniatura').style.display=$('bDelFoto').style.display='none';$('bSalvar').textContent='Salvar alterações';$('bCancel').style.display='block';tela('telaGasto','Editar gasto')}
+function okF(id,ch,val){const m=marc(id);return m.length===LST[ch][1]().length||m.includes(val)}
+function filtrosEd(){filtro('eG','grupos',listaEd);filtro('eC','categorias',listaEd);filtro('eA','anos',listaEd);filtro('eM','meses',listaEd)}
 function listaEd(){const d=$('listaEd');d.innerHTML=dados.gastos.length?'':'<p>Nenhum registro ainda.</p>';
- [...dados.gastos].sort((a,b)=>a.data<b.data?1:-1).forEach(g=>{const l=document.createElement('div');l.className='item';
+ dados.gastos.filter(g=>okF('eG','grupos',g.grupo)&&okF('eC','categorias',g.categoria)&&okF('eA','anos',g.data.slice(0,4))&&okF('eM','meses',g.data.slice(5,7))).sort((a,b)=>a.data<b.data?1:-1).forEach(g=>{const l=document.createElement('div');l.className='item';
   l.innerHTML=`<span>${g.data.split('-').reverse().join('/')}<br>${g.grupo} - ${g.categoria}<br><b>${reais(g.valor)}</b>${pc(g).length>1?' em '+pc(g).length+'X':''}${g.foto?' 📷':''}${g.audio?' 🎧':''}</span><span><button>✏️</button><button>🗑️</button></span>`;
   const [e,x]=l.querySelectorAll('button');e.onclick=()=>editar(g);
   x.onclick=async()=>{if(confirm('Apagar este registro?')){dados.gastos=dados.gastos.filter(k=>k.id!==g.id);await guardar();listaEd()}};d.append(l)})}
@@ -96,8 +98,14 @@ function pizza(){const h=new Date(),a=ym(h),y=h.getFullYear();let i,f;
   L.innerHTML+=`<div><span class="cor" style="background:${COR[k%9]}"></span>${n}: ${reais(v)} (${Math.round(v/tot*100)}%)</div>`})}
 
 // ===== relatórios: barras por mês =====
+const LST={grupos:['Grupos',()=>dados.grupos],categorias:['Categorias',()=>dados.categorias],quem:['Quem registra',()=>quems()],
+ anos:['Anos',()=>[...new Set(dados.gastos.map(g=>g.data.slice(0,4)))].sort()],
+ meses:['Meses',()=>MN.map((m,i)=>[String(i+1).padStart(2,'0'),m[0].toUpperCase()+m.slice(1)])]};
+['b','l'].forEach(t=>{LST['ranos_'+t]=['Anos',()=>[...new Set((dados.receitas||[]).filter(r=>r.t===t).map(r=>r.d.slice(0,4)))].sort()];
+ LST['rnomes_'+t]=['Nomes',()=>[...new Set((dados.receitas||[]).filter(r=>r.t===t).map(r=>r.nome||'(sem nome)'))].sort(ordC)]});
 function filtro(id,ch,cb){const d=$(id),ant=d.dataset.ok?[...d.querySelectorAll('input:not([data-t])')].filter(x=>!x.checked).map(x=>x.value):[];
- d.dataset.ok=1;d.innerHTML=`<summary>${ch==='grupos'?'Grupos':ch==='quem'?'Quem registra':'Categorias'}</summary><label><input type="checkbox" data-t="1"> Todos</label>`+(ch==='quem'?quems():dados[ch]).map(n=>`<label><input type="checkbox" value="${n}"> ${n}</label>`).join('');
+ d.dataset.ok=1;const [tit,fn]=LST[ch],it=fn().map(z=>Array.isArray(z)?z:[z,z]);
+ d.innerHTML=`<summary>${tit}</summary><label><input type="checkbox" data-t="1"> Todos</label>`+it.map(([v,l])=>`<label><input type="checkbox" value="${v}"> ${l}</label>`).join('');
  const c=[...d.querySelectorAll('input:not([data-t])')];c.forEach(x=>x.checked=!ant.includes(x.value));d.querySelector('[data-t]').checked=c.every(x=>x.checked);
  d.onchange=e=>{if(e.target.dataset.t)c.forEach(x=>x.checked=e.target.checked);else d.querySelector('[data-t]').checked=c.every(x=>x.checked);(cb||(()=>{barras();pizza()}))()}}
 const marc=id=>[...$(id).querySelectorAll('input:not([data-t]):checked')].map(x=>x.value);
@@ -123,9 +131,10 @@ function barras(){const h=ym(new Date()),hj=hojeISO(),y=h.slice(0,4);let T=linha
  $('bSlTxt').textContent=W.length?`${MN[+W[0].slice(5)-1].slice(0,3)}/${W[0].slice(2,4)} a ${MN[+W[W.length-1].slice(5)-1].slice(0,3)}/${W[W.length-1].slice(2,4)}`:''}
 $('bSl').oninput=()=>{bIni=+$('bSl').value;barras()};
 function chips(id,fn){document.querySelectorAll('#'+id+' .chip').forEach(c=>c.onclick=()=>{document.querySelectorAll('#'+id+' .chip').forEach(x=>x.classList.remove('sel'));c.classList.add('sel');fn(c.dataset.v)})}
-chips('chPer',v=>{per=v;$('cust').style.display=v==='custom'?'block':'none';pizza()});
+$('pSl').oninput=()=>{per=$('pSl').value;$('pn').textContent=per;$('pCus').classList.remove('sel');$('cust').style.display='none';pizza()};
+$('pCus').onclick=()=>{const on=per!=='custom';per=on?'custom':$('pSl').value;$('pCus').classList.toggle('sel',on);$('cust').style.display=on?'block':'none';pizza()};
 chips('chVis',v=>{vis=v;pizza()});
-chips('chN',v=>{bCus=v==='custom';bAno=v==='ano';bL=/^\d+$/.test(v)?+v:12;bIni=null;$('bCust').style.display=bCus?'block':'none';barras()});
+$('bCusBtn').onclick=()=>{bCus=!bCus;$('bCusBtn').classList.toggle('sel',bCus);$('bCust').style.display=bCus?'block':'none';bIni=null;barras()};
 chips('chOpcB',v=>{opB=v;bIni=null;barras()});
 chips('chOpcP',v=>{opP=v;pizza()});
 chips('chModo',v=>{modo=v;barras()});
@@ -203,20 +212,22 @@ $('tU').onchange=()=>{if($('tU').checked)$('tP').checked=false;tipoUI()};
 $('tP').onchange=()=>{if($('tP').checked){$('tU').checked=false;if(+$('npar').value<2)$('npar').value=2}tipoUI()};
 $('mT').onchange=()=>{if($('mT').checked)$('mP').checked=false;parcVals()};
 $('mP').onchange=()=>{if($('mP').checked)$('mT').checked=false;parcVals()};
-function aplicaModoRec(){const m=dados.modoRec||'a';$('hRB').style.display=$('gRB').style.display=m==='l'?'none':'';$('hRL').style.display=$('gRL').style.display=m==='b'?'none':''}
+function aplicaModoRec(){const m=dados.modoRec||'a';$('hRB').style.display=$('gRB').style.display=m==='l'?'none':'';$('hRL').style.display=$('gRL').style.display=m==='b'?'none':'';$('hBL').style.display=$('gBL').style.display=m==='a'?'':'none'}
 function modoRecUI(){const m=dados.modoRec||'a';document.querySelectorAll('.mr').forEach(c=>c.checked=c.value===m)}
 document.querySelectorAll('.mr').forEach(c=>c.onchange=async()=>{dados.modoRec=c.checked?c.value:(dados.modoRec||'a');modoRecUI();aplicaModoRec();await guardar()});
 
 // ===== gráficos de receitas =====
 const GR={};
-function iniG(id,tipo){const e=GR[id]={tipo,op:'tot',per:'ano',L:12,ini:null,modo:'mensal',src:'b'},box=$(id);
+function iniG(id,tipo){const e=GR[id]={tipo,op:'tot',L:12,cus:false,ini:null,modo:'mensal',src:'b'},box=$(id);
  const ch=(k,l)=>`<div class="chips" data-k="${k}">${l.map(([v,t],i)=>`<button class="chip${i?'':' sel'}" data-v="${v}">${t}</button>`).join('')}</div>`;
- box.innerHTML=(tipo==='saldo'?ch('src',[['b','Receitas Brutas'],['l','Receitas Líquidas']]):'')+ch('op',[['tot','Receitas Totais'],['fut','Receitas Futuras'],['pas','Receitas Passadas']])+ch('per',[['ano','Ano inteiro'],['3','3 meses'],['6','6 meses'],['9','9 meses']])+ch('modo',[['mensal','Mês a mês'],['acum','Acumulado']])
+ box.innerHTML=(tipo==='saldo'?ch('src',[['b','Receitas Brutas'],['l','Receitas Líquidas']]):'')+ch('op',[['tot','Receitas Totais'],['fut','Receitas Futuras'],['pas','Receitas Passadas']])+`<label>Meses exibidos: <b class="gn">12</b></label><input type="range" class="gl" min="1" max="12" value="12" style="width:100%">`+(tipo==='bl'||tipo==='saldo'?`<div class="chips"><button class="chip cb">Período personalizado</button></div><div class="cu" style="display:none"><label>De</label><input type="month" class="cd"><label>Até (máximo 12 meses)</label><input type="month" class="ca"></div>`:'')+ch('modo',[['mensal','Mês a mês'],['acum','Acumulado']])
   +(tipo==='saldo'?`<details id="${id}G"></details><details id="${id}C"></details>`:'')
   +`<h3 class="gt"></h3><canvas width="320" height="260"></canvas><input type="range" class="gs" min="0" max="0" value="0" style="width:100%;margin-top:8px"><p class="gx" style="text-align:center;font-size:13px;margin:0"></p>`;
- box.querySelectorAll('.chips').forEach(c=>{const k=c.dataset.k;c.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{c.querySelectorAll('.chip').forEach(z=>z.classList.remove('sel'));b.classList.add('sel');const v=b.dataset.v;
-  if(k==='per'){e.per=v;e.L=v==='ano'?12:+v;e.ini=null}else{e[k]=v;if(k==='op')e.ini=null}desenhaG(id)})});
- box.querySelector('.gs').oninput=ev=>{e.ini=+ev.target.value;desenhaG(id)}}
+ box.querySelectorAll('.chips[data-k]').forEach(c=>{const k=c.dataset.k;c.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{c.querySelectorAll('.chip').forEach(z=>z.classList.remove('sel'));b.classList.add('sel');const v=b.dataset.v;
+  e[k]=v;if(k==='op')e.ini=null;desenhaG(id)})});
+ box.querySelector('.gs').oninput=ev=>{e.ini=+ev.target.value;desenhaG(id)};
+ const gl=box.querySelector('.gl'),cb=box.querySelector('.cb');gl.oninput=()=>{e.L=+gl.value;box.querySelector('.gn').textContent=gl.value;e.ini=null;desenhaG(id)};
+ if(cb){cb.onclick=()=>{e.cus=!e.cus;cb.classList.toggle('sel',e.cus);box.querySelector('.cu').style.display=e.cus?'block':'none';gl.disabled=e.cus;if(e.cus&&!box.querySelector('.cd').value){const hh=ym(new Date());box.querySelector('.ca').value=hh;box.querySelector('.cd').value=mk(hh,-5)}e.ini=null;desenhaG(id)};box.querySelectorAll('.cu input').forEach(z=>z.onchange=()=>desenhaG(id))}}
 function desenhaG(id){const e=GR[id],box=$(id),h=ym(new Date()),hj=hojeISO(),y=h.slice(0,4),R=t=>(dados.receitas||[]).filter(r=>r.t===t).map(r=>({d:r.d,v:r.v}));
  let S1,S2=null;
  if(e.tipo==='b')S1=R('b');else if(e.tipo==='l')S1=R('l');else if(e.tipo==='bl'){S1=R('b');S2=R('l')}
@@ -224,9 +235,10 @@ function desenhaG(id){const e=GR[id],box=$(id),h=ym(new Date()),hj=hojeISO(),y=h
   dados.gastos.forEach(g=>{if((tg||G.includes(g.grupo))&&(tc||C.includes(g.categoria)))pc(g).forEach(p=>S2.push({d:p.d,v:p.v}))})}
  const ks=S1.concat(S2||[]).map(z=>z.d.slice(0,7));let a=ks.reduce((p,q)=>p<q?p:q,h),b=ks.reduce((p,q)=>p>q?p:q,h);
  if(e.op==='pas')b=h;else if(e.op==='fut')a=h;
- const T=[];for(let k=a;k<=b;k=mk(k,1))T.push(k);while(T.length<e.L)e.op==='pas'?T.unshift(mk(T[0],-1)):T.push(mk(T[T.length-1],1));
- const ih=T.indexOf(h);if(e.ini===null)e.ini=e.per==='ano'?T.indexOf(y+'-01'):e.op==='pas'?ih-e.L+1:e.op==='fut'?ih:ih-Math.floor(e.L/2);
- e.ini=Math.max(0,Math.min(e.ini,T.length-e.L));const W=T.slice(e.ini,e.ini+e.L),sl=box.querySelector('.gs');sl.max=T.length-e.L;sl.value=e.ini;
+ const T=[];let L=e.L;if(e.cus){const de=box.querySelector('.cd').value,ate=box.querySelector('.ca').value;for(let k=de;de&&ate&&k<=ate&&T.length<12;k=mk(k,1))T.push(k);if(!T.length)T.push(h);L=T.length}
+ else{for(let k=a;k<=b;k=mk(k,1))T.push(k);while(T.length<L)e.op==='pas'?T.unshift(mk(T[0],-1)):T.push(mk(T[T.length-1],1))}
+ const ih=T.indexOf(h);if(e.ini===null)e.ini=e.op==='pas'?ih-L+1:e.op==='fut'?ih:ih-Math.floor(L/2);
+ e.ini=e.cus?0:Math.max(0,Math.min(e.ini,T.length-L));const W=T.slice(e.ini,e.ini+L),sl=box.querySelector('.gs');sl.max=Math.max(0,T.length-L);sl.value=e.ini;sl.disabled=!!e.cus;
  const som=S=>{const m={};W.forEach(k=>m[k]=0);S.forEach(z=>{const k=z.d.slice(0,7);if(!(k in m)||(e.op==='pas'&&z.d>hj)||(e.op==='fut'&&z.d<=hj))return;m[k]+=z.v});return W.map(k=>m[k])};
  let v1=som(S1),v2=S2?som(S2):null;
  if(e.tipo==='saldo'){v1=v1.map((v,i)=>v-v2[i]);v2=null}
@@ -236,7 +248,7 @@ function desenhaG(id){const e=GR[id],box=$(id),h=ym(new Date()),hj=hojeISO(),y=h
  const fm=n=>Math.abs(n)>=1000?(n/1000).toFixed(1).replace('.',',')+'k':String(Math.round(n)),ouro=cv('ouro'),bt=cv('botao');
  x.clearRect(0,0,CW,H);x.textAlign='center';
  W.forEach((k,i)=>{const fut=k>h,px=10+i*bw,w=bw-6;
-  const cor=(v,n)=>{if(e.tipo==='saldo')return v>=0?(fut?'#9a9a9a':ouro):(fut?'#5a5a5a':'#c62828');if(e.tipo==='bl')return n===1?(fut?'#9a9a9a':ouro):(fut?'#5a5a5a':'#8a6d1a');return bt};
+  const cor=(v,n)=>{if(e.tipo==='saldo')return v>=0?(fut?'#9a9a9a':'#2e7d32'):(fut?'#5a5a5a':'#c62828');if(e.tipo==='bl')return n===1?(fut?'#9a9a9a':ouro):(fut?'#5a5a5a':'#8a6d1a');return bt};
   const bar=(v,n)=>{const hv=v*esc;x.globalAlpha=(e.tipo==='b'||e.tipo==='l')&&fut?.5:1;x.fillStyle=cor(v,n);x.fillRect(px+3,zero-hv,w,hv);x.globalAlpha=1;return hv};
   const h1=bar(v1[i],1);let h2=0;if(v2)h2=bar(v2[i],2);
   x.fillStyle=cv('texto');x.font='10px Arial';x.fillText(fm(v1[i]),px+bw/2,v1[i]>=0?zero-h1-4:zero-h1+11);
@@ -251,23 +263,31 @@ iniG('gRB','b');iniG('gRL','l');iniG('gBL','bl');iniG('gRX','saldo');
 // ===== receitas =====
 const RT={b:'Receitas Brutas',l:'Receitas Líquidas'};
 let recSel={b:{a:null,m:null},l:{a:null,m:null}},recEd=null,recTipo='b';
-function recUI(){dados.receitas=dados.receitas||[];const box=$('recBox'),h=new Date();box.innerHTML='';
- ['b','l'].forEach(t=>{const S=recSel[t],anos=[...new Set(dados.receitas.map(r=>r.d.slice(0,4)).concat(String(h.getFullYear())))].sort();
-  if(!S.a){S.a=String(h.getFullYear());S.m=String(h.getMonth()+1).padStart(2,'0')}
-  const sec=document.createElement('div');
-  sec.innerHTML=`<h2>${RT[t]}</h2><div class="dois"><select class="ra" style="flex:1">${anos.map(a=>`<option>${a}</option>`).join('')}</select><select class="rm" style="flex:1">${MN.map((m,i)=>`<option value="${String(i+1).padStart(2,'0')}">${m[0].toUpperCase()+m.slice(1)}</option>`).join('')}</select></div><h3 class="rt"></h3><button class="btn sec">Adicionar ${t==='b'?'Receita Bruta':'Receita Líquida'}</button><div class="rl"></div>`;
-  const sa=sec.querySelector('.ra'),sm=sec.querySelector('.rm'),tot=sec.querySelector('.rt'),lst=sec.querySelector('.rl');sa.value=S.a;sm.value=S.m;
-  const calc=()=>{S.a=sa.value;S.m=sm.value;const s=dados.receitas.filter(r=>r.t===t&&r.d.slice(0,4)===S.a&&r.d.slice(5,7)<=S.m).reduce((p,r)=>p+r.v,0);tot.textContent=`Acumulado de janeiro a ${MN[+S.m-1]} de ${S.a}: ${reais(s)}`};
-  calc();sa.onchange=sm.onchange=calc;sec.querySelector('button').onclick=()=>abrirRec(t,null);
-  dados.receitas.filter(r=>r.t===t).sort((x,y)=>x.d<y.d?1:-1).forEach(r=>{const l=document.createElement('div');l.className='item';
-   l.innerHTML=`<span>${r.d.split('-').reverse().join('/')}<br><b>${reais(r.v)}</b></span><span><button>✏️</button><button>🗑️</button></span>`;
-   const [e,x]=l.querySelectorAll('button');e.onclick=()=>abrirRec(t,r);
-   x.onclick=async()=>{if(confirm('Excluir esta receita?')){dados.receitas=dados.receitas.filter(k=>k.id!==r.id);await guardar();recUI()}};lst.append(l)});
-  box.append(sec)})}
-function abrirRec(t,r){recTipo=t;recEd=r;$('mrT').textContent=(r?'Editar ':'Nova ')+(t==='b'?'receita bruta':'receita líquida');$('mrV').value=r?r.v:'';$('mrD').value=r?r.d:hojeISO();$('mRec').style.display='block'}
+const recDraw={};
+function recUI(){dados.receitas=dados.receitas||[];const box=$('recBox');
+ ['b','l'].forEach(t=>{let sec=$('rs_'+t);
+  if(!sec){sec=document.createElement('div');sec.id='rs_'+t;
+   sec.innerHTML=`<h2>${RT[t]}</h2><div class="g3"><details id="ra_${t}"></details><details id="rm_${t}"></details><details id="rn_${t}"></details></div><h3 class="rt"></h3><button class="btn sec">Adicionar ${t==='b'?'Receita Bruta':'Receita Líquida'}</button><div class="rl"></div>`;
+   box.append(sec);sec.querySelector('button').onclick=()=>abrirRec(t,null);
+   recDraw[t]=()=>{const A=marc('ra_'+t),M=marc('rm_'+t),N=marc('rn_'+t),ta=A.length===LST['ranos_'+t][1]().length,tm=M.length===12,tn=N.length===LST['rnomes_'+t][1]().length;
+    const L=dados.receitas.filter(r=>r.t===t&&(ta||A.includes(r.d.slice(0,4)))&&(tm||M.includes(r.d.slice(5,7)))&&(tn||N.includes(r.nome||'(sem nome)')));
+    sec.querySelector('.rt').textContent='Total acumulado do filtro: '+reais(L.reduce((p,r)=>p+r.v,0));
+    const lst=sec.querySelector('.rl');lst.innerHTML='';
+    L.sort((x,y)=>x.d<y.d?1:-1).forEach(r=>{const l=document.createElement('div');l.className='item';
+     l.innerHTML=`<span></span><span><button>✏️</button><button>🗑️</button></span>`;l.firstChild.innerHTML=`${r.d.split('-').reverse().join('/')}<br><b>${reais(r.v)}</b><small style="display:block;color:#9a9a9a"></small>`;
+     l.firstChild.querySelector('small').textContent=r.nome||'(sem nome)';
+     const [e,x]=l.querySelectorAll('button');e.onclick=()=>abrirRec(t,r);
+     x.onclick=async()=>{if(confirm('Excluir esta receita?')){dados.receitas=dados.receitas.filter(k=>k.id!==r.id);await guardar();recUI()}};lst.append(l)})}}
+  const d=recDraw[t];filtro('ra_'+t,'ranos_'+t,d);filtro('rm_'+t,'meses',d);filtro('rn_'+t,'rnomes_'+t,d);d()})}
+function abrirRec(t,r){recTipo=t;recEd=r;$('mrT').textContent=(r?'Editar ':'Nova ')+(t==='b'?'receita bruta':'receita líquida');
+ $('mrN').value=r?(r.nome||''):'';$('mrV').value=r?r.v:'';$('mrD').value=r?r.d:hojeISO();
+ const nm=[...new Set(dados.receitas.filter(z=>z.t===t&&z.nome).map(z=>z.nome))].sort(ordC),bx=$('mrNomes');bx.innerHTML='';
+ nm.forEach(n=>{const l=document.createElement('label');l.className='chk';const i=document.createElement('input');i.type='radio';i.name='mrn';i.checked=!!r&&r.nome===n;i.onchange=()=>$('mrN').value=n;l.append(i,n);bx.append(l)});
+ $('mRec').style.display='block'}
+$('mrN').oninput=()=>$('mrNomes').querySelectorAll('input').forEach(i=>i.checked=false);
 $('mrNo').onclick=()=>$('mRec').style.display='none';
 $('mrOk').onclick=async()=>{const v=parseFloat($('mrV').value),d=$('mrD').value;if(!(v>0)||!d)return alert('Informe o valor e a data.');
- if(recEd){recEd.v=v;recEd.d=d}else dados.receitas.push({id:Date.now(),t:recTipo,v,d});$('mRec').style.display='none';await guardar();recUI()};
+ const nm=$('mrN').value.trim();if(recEd){recEd.v=v;recEd.d=d;recEd.nome=nm}else dados.receitas.push({id:Date.now(),t:recTipo,v,d,nome:nm});$('mRec').style.display='none';await guardar();recUI()};
 
 // ===== metas =====
 let mv='grupos',mp='m';
@@ -286,7 +306,10 @@ function fillMetas(){const h=new Date(),ya=[...new Set(dados.gastos.flatMap(g=>p
 function metasGraf(){dados.metas=dados.metas||{grupos:{},categorias:{}};const ch=mv,a=$('mAno').value,mes=$('mMes').value,mens=mp==='m',box=$('metasGraf'),gasto={};box.innerHTML='';
  dados.gastos.forEach(g=>pc(g).forEach(p=>{if(p.d.slice(0,4)!==a||(mens&&p.d.slice(5,7)!==mes))return;const n=g[ch==='grupos'?'grupo':'categoria'];gasto[n]=(gasto[n]||0)+p.v}));
  const it=Object.entries(dados.metas[ch]).map(([n,m])=>({n,meta:mens?(m.t==='m'?m.v:m.v/12):(m.t==='a'?m.v:m.v*12),g:gasto[n]||0}));
- if(!it.length){box.textContent='Nenhuma meta definida aqui. Defina no menu Metas.';return}
+ if(!it.length){$('metasPie').style.display='none';$('metasPieLeg').innerHTML='';box.textContent='Nenhuma meta definida aqui. Defina no menu Metas.';return}
+ const pcv=$('metasPie'),px=pcv.getContext('2d'),pl=$('metasPieLeg'),tm=it.reduce((p,i)=>p+i.meta,0);px.clearRect(0,0,300,300);pl.innerHTML='';
+ if(tm>0){pcv.style.display='block';let ang=-Math.PI/2;[...it].sort((p,q)=>q.meta-p.meta).forEach((i,k)=>{const fa=i.meta/tm*2*Math.PI;px.beginPath();px.moveTo(150,150);px.arc(150,150,140,ang,ang+fa);px.fillStyle=COR[k%9];px.fill();ang+=fa;
+  const d=document.createElement('div');d.innerHTML=`<span class="cor" style="background:${COR[k%9]}"></span>`;d.append(`${i.n}: ${reais(i.meta)} (${Math.round(i.meta/tm*100)}%)`);pl.append(d)})}else pcv.style.display='none';
  const tl=document.createElement('div');tl.style.cssText='font-weight:bold;margin:8px 0';tl.textContent='Total das metas no período: '+reais(it.reduce((p,i)=>p+i.meta,0));box.append(tl);
  it.forEach(i=>{const mx=Math.max(i.meta,i.g)*1.05,ok=i.g<=i.meta,dif=Math.abs(i.meta-i.g),pct=n=>(n/mx*100)+'%',r=document.createElement('div');r.style.margin='14px 0';
   r.innerHTML=`<div style="display:flex;justify-content:space-between;font-size:14px"><b></b><span>${reais(i.g)} de ${reais(i.meta)}</span></div>
@@ -349,13 +372,13 @@ $('lOk').onclick=async()=>{const n=+$('lQtd').value,a=$('lAno').value,f=g=>g.dat
 // ===== instruções =====
 const INS={
 telaGasto:['Novo gasto',[['🎤 Preencher por voz','fale os nomes dos campos e os valores, por exemplo: categoria alimentação, grupo família, valor 50, data hoje. Confira e toque em Salvar.'],['Grupo, Categoria e Valor','escolha nas listas e digite o valor total.'],['Data da compra e Data do pagamento','as duas começam em hoje; a do pagamento acompanha a da compra até você mudá-la.'],['Único e Parcelado','duas caixas, vazias no início (sem marcar, vale como único). Parcelado mostra Valor total a prazo (cada parcela é o valor dividido pela quantidade) ou Valor da parcela (cada parcela é o próprio valor digitado), a Quantidade de parcelas e as datas de cada parcela, sugeridas mês a mês e editáveis.'],['Comentário','texto livre. 🎤 Ditar texto transcreve a sua fala. ⏺ Gravar áudio grava a voz; toque de novo para parar. Apagar áudio remove a gravação.'],['📷 Tirar foto','abre a câmera para fotografar o comprovante ou a nota fiscal (opcional).'],['🖼️ Galeria','escolhe uma foto que já está no celular (opcional).'],['Salvar gasto','grava o registro. Na edição, o botão vira Salvar alterações.'],['Cancelar edição','aparece só ao editar e descarta as mudanças.'],['Deletar imagem','aparece quando a foto está no formulário. Remove só a foto; toque em Salvar para confirmar.'],['Menu ☰','o botão no canto direito do topo abre a lista de telas: Novo Gasto, Configurações, Exportar, Importar, Editar Registros, Gráficos, Metas e Receitas. O topo fica sempre visível.']]],
-telaEd:['Editar registros',[['Lista','mostra data, grupo, categoria e valor de cada gasto. O 📷 indica que há foto.'],['✏️','abre o registro no formulário para corrigir, inclusive para deletar a imagem. Depois toque em Salvar alterações.'],['🗑️','apaga o registro inteiro.'],['Limpar registros','apaga em massa: escolha o ano e quantos meses, a partir de janeiro, serão apagados. Pede confirmação.']]],
+telaEd:['Editar registros',[['Filtros','Grupos, Categorias, Anos e Meses: marque um ou mais em cada lista (Todos marca tudo) para ver só esses registros. Ano e mês são os da data da compra.'],['Lista','mostra data, grupo, categoria e valor de cada gasto. O 📷 indica que há foto.'],['✏️','abre o registro no formulário para corrigir, inclusive para deletar a imagem. Depois toque em Salvar alterações.'],['🗑️','apaga o registro inteiro.'],['Limpar registros','apaga em massa: escolha o ano e quantos meses, a partir de janeiro, serão apagados. Pede confirmação.']]],
 telaCsv:['Exportar',[['De e Até','mês e ano inicial e final do período.'],['Exportar planilha CSV','cria uma planilha com os gastos do período. O nome do arquivo é a data de hoje (AAAA-MM-DD) e você escolhe a pasta. Inclui a coluna Quem registra.'],['Exportar backup','salva uma cópia completa, com fotos e áudios, na pasta que você escolher. O Chrome tenta lembrar a última pasta.']]],
 telaImp:['Importar',[['Adicionar aos registros atuais','lê um CSV (por exemplo, vários empilhados) e acrescenta os registros novos, pulando os que já existem. Cria grupos e categorias que faltarem. CSV não leva fotos.'],['Substituir tudo pelo novo CSV','apaga todos os registros atuais, com as fotos, e usa só o CSV. Pede confirmação antes.'],['Restaurar backup','troca todos os dados atuais pelos de um arquivo de backup. Use com cuidado.']]],
-telaRec:['Receitas',[['Ano e Mês','definem até quando o total é acumulado: de janeiro até o mês escolhido, no ano escolhido.'],['Adicionar Receita Bruta / Líquida','abre a janela para digitar o valor e a data de recebimento.'],['✏️ e 🗑️','editam ou excluem a receita.']]],
+telaRec:['Receitas',[['Filtros Anos, Meses e Nomes','marque um ou mais em cada lista (Todos marca tudo). O total acumulado e a lista de receitas mostram só o que passa pelos três filtros.'],['Adicionar Receita Bruta / Líquida','abre a janela para digitar o nome, o valor e a data de recebimento. Os nomes já usados aparecem com uma bolinha: toque nela para reutilizar o nome.'],['✏️ e 🗑️','editam ou excluem a receita.']]],
 telaCfg:['Configurações',[['Quem cria os registros','seu nome, que vai em cada registro novo e na coluna Quem registra do CSV.'],['Receitas','escolha operar só com líquidas, só com brutas ou com as duas. Isso mostra ou esconde as seções Receitas Brutas e Receitas Líquidas em Gráficos.'],['Grupos','marque a caixa de um ou mais grupos para ver na lista de Categorias só as categorias deles; sem nenhuma marcada, aparecem todas. ✏️ renomeia e 🗑️ apaga (os gastos continuam salvos).'],['+ Adicionar Grupo','cria um novo grupo.'],['Categorias','mostram em cinza os grupos a que pertencem. ✏️ abre a janela para renomear, escolher os grupos ou criar um grupo novo. No Novo Gasto, ao escolher o grupo, só aparecem as categorias dele; categorias sem grupo aparecem sempre.'],['+ Adicionar Categoria','cria a categoria e já permite escolher os grupos.'],['Tema','escolha as cores da barra superior, do fundo, do destaque dourado, dos campos, dos botões e dos textos. Restaurar cores padrão volta ao preto e dourado.']]],
 telaMetas:['Metas',[['','Defina o teto de gastos de cada grupo e categoria e escolha se ele é mensal ou anual. Salva sozinho ao sair do campo. Deixe em branco para não ter meta.'],['Teto','digite o valor máximo de gastos de cada grupo e categoria e escolha Mensal ou Anual. Deixe em branco para não ter meta. Salva ao sair do campo.'],['Onde ver','a situação das metas aparece no menu Gráficos.']]],
-telaRel:['Gráficos',[['Ano inteiro, 3, 6, 9, 12 meses e Personalizado','períodos da pizza e das barras, cada parte com os seus botões. Em Personalizado você escolhe De e Até.'],['Por categoria / Por grupo','muda o que a pizza mostra.'],['Grupos e Categorias','listas com marcas para filtrar o gráfico de barras. Todos marca ou desmarca tudo.'],['Barras: período','a janela mostra 12 meses por padrão (ou 3, 6, 9, ou Ano inteiro); Personalizado aceita até 12 meses.'],['Mês a mês / Acumulado','barras do total de cada mês ou da soma ao longo do período.'],['Quem registra','filtro por pessoa, com os nomes da coluna Quem registra dos registros. Vale para as análises e para as barras.'],['Gastos Totais, passados e futuros','valem para as Análises e para as barras. Passados é o que já foi pago (pagamento até hoje), futuros é o que ainda será pago e totais é tudo. Os gráficos usam a data de pagamento de cada parcela.'],['Controle deslizante','abaixo das barras: arraste para ver meses anteriores ou seguintes e mudar a proporção entre passados e futuros. Barras claras são meses ainda a pagar.'],['Situação das metas','escolha Grupos ou Categorias, metas mensais ou anuais, e o ano e o mês. Gasto em dourado, o que falta em cinza, o que passou em vermelho, e a linha branca marca a meta. Meta anual vira mensal dividida por 12. A linha no topo mostra o total das metas do período.'],['Receitas Brutas e Líquidas','gráficos de barras das receitas cadastradas, pela data de recebimento: Receitas Totais, Futuras ou Passadas, janela de Ano inteiro, 3, 6 ou 9 meses, controle deslizante, e Mês a mês ou Acumulado.'],['Receitas Brutas X Líquidas','a barra da bruta fica atrás e a da líquida na frente, em dois tons de dourado. Meses futuros aparecem em dois tons de cinza.'],['Receitas X Gastos','receita escolhida (bruta ou líquida) menos os gastos do mês, pela data de pagamento. Barra para cima é sobra e barra para baixo, em vermelho, é falta. Os botões Grupos e Categorias filtram os gastos. Meses futuros aparecem em cinza.']]]};
+telaRel:['Gráficos',[['Meses e Período personalizado','em Análises, o controle deslizante escolhe de 1 a 24 meses. Em Gastos por mês, a janela é de 12 meses e você anda com o controle deslizante. Nas Receitas Brutas e Líquidas, o controle vai de 1 a 12 meses. Em Brutas X Líquidas e Receitas X Gastos há também Período personalizado, com De e Até de até 12 meses.'],['Por categoria / Por grupo','muda o que a pizza mostra.'],['Grupos e Categorias','listas com marcas para filtrar o gráfico de barras. Todos marca ou desmarca tudo.'],['Barras: período','a janela mostra 12 meses; Período personalizado aceita de 1 a 12 meses.'],['Mês a mês / Acumulado','barras do total de cada mês ou da soma ao longo do período.'],['Quem registra','filtro por pessoa, com os nomes da coluna Quem registra dos registros. Vale para as análises e para as barras.'],['Gastos Totais, passados e futuros','valem para as Análises e para as barras. Passados é o que já foi pago (pagamento até hoje), futuros é o que ainda será pago e totais é tudo. Os gráficos usam a data de pagamento de cada parcela.'],['Controle deslizante','abaixo das barras: arraste para ver meses anteriores ou seguintes e mudar a proporção entre passados e futuros. Barras claras são meses ainda a pagar.'],['Situação das metas','escolha Grupos ou Categorias, metas mensais ou anuais, e o ano e o mês. Gasto em dourado, o que falta em cinza, o que passou em vermelho, e a linha branca marca a meta. Meta anual vira mensal dividida por 12. A pizza mostra a parte de cada meta no total, e a linha no topo mostra o total das metas do período.'],['Receitas Brutas e Líquidas','gráficos de barras das receitas cadastradas, pela data de recebimento: Receitas Totais, Futuras ou Passadas, janela de Ano inteiro, 3, 6 ou 9 meses, controle deslizante, e Mês a mês ou Acumulado.'],['Receitas Brutas X Líquidas','aparece só com a opção Operar com receitas líquidas e brutas. A barra da bruta fica atrás e a da líquida na frente, em dois tons de dourado. Meses futuros aparecem em dois tons de cinza.'],['Receitas X Gastos','receita escolhida (bruta ou líquida) menos os gastos do mês, pela data de pagamento. Barra para cima, em verde, é sobra e barra para baixo, em vermelho, é falta. Os botões Grupos e Categorias filtram os gastos. Meses futuros aparecem em cinza.']]]};
 function instr(id){const[t,l]=INS[id];$('mTit').textContent='Instruções: '+t;$('mTxt').innerHTML=l.map(([b,x])=>b?`<p><b>${b}:</b> ${x}</p>`:`<p>${x}</p>`).join('');$('modal').style.display='block'}
 $('mVolta').onclick=()=>$('modal').style.display='none';
 document.querySelectorAll('.tela').forEach(s=>{const b=document.createElement('button');b.className='btn sec';b.textContent='ℹ️ Instruções';b.onclick=()=>instr(s.id);if(s.id==='telaEd'){const d=document.createElement('div');d.className='dois';const lb=document.createElement('button');lb.className='btn sec';lb.textContent='🧹 Limpar registros';lb.onclick=abrirLimpar;d.append(b,lb);s.prepend(d)}else if(s.id==='telaGasto')s.append(b);else s.prepend(b)});
