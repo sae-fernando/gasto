@@ -7,16 +7,18 @@
 <title>Controle Financeiro</title>
 <style>
 :root{--ouro:#d4af2d;--topo:#000;--fundo:#000;--campo:#1c1c1c;--botao:#d4af2d;--txtb:#111;--texto:#fff}
-*{box-sizing:border-box}body{font-family:Arial,sans-serif;margin:0;background:var(--fundo);color:var(--texto)}
-header{background:var(--topo);padding:10px 12px 6px;border-bottom:2px solid var(--ouro)}
-#marca{display:flex;align-items:center;gap:12px}
-#logo{width:48px;height:auto;border-radius:10px}
-header h1{font-family:'Cinzel','Playfair Display','Didot','Bodoni MT',Georgia,serif;font-size:18px;margin:0;color:var(--ouro);font-weight:700;letter-spacing:.5px}
-header h1 b{color:var(--ouro);font-size:27px;font-weight:700}
-#rel{display:block;font-size:10px;color:#9a9a9a;margin-top:4px}
-#menu{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:10px 12px;background:var(--topo)}
-#menu button{padding:10px 2px;font-size:12px;border-radius:10px;border:1px solid var(--ouro);background:transparent;color:var(--ouro);font-weight:bold}
+*{box-sizing:border-box}
+header{position:sticky;top:0;z-index:6;display:flex;align-items:flex-end;gap:8px;background:var(--topo);padding:10px 12px;border-bottom:2px solid var(--ouro)}
+#logo{width:48px;height:auto;border-radius:10px;display:block}
+#tt{flex:1;display:flex;justify-content:center}
+header h1{font-family:'Cinzel','Playfair Display','Didot','Bodoni MT',Georgia,serif;font-size:18px;margin:0;color:var(--ouro);font-weight:700;letter-spacing:.5px;line-height:1.1}
+#rel{display:block;text-align:right;font-size:10px;color:#9a9a9a;line-height:1;margin-top:2px}
+#bMenu{width:48px;height:48px;font-size:26px;line-height:1;border:1px solid var(--ouro);border-radius:10px;background:transparent;color:var(--ouro)}
+#menu{display:none;position:absolute;top:100%;left:0;right:0;background:var(--topo);border-bottom:2px solid var(--ouro);padding:8px 12px;flex-direction:column;gap:6px}
+#menu.aberto{display:flex}
+#menu button{padding:12px;font-size:15px;text-align:left;border-radius:10px;border:1px solid var(--ouro);background:transparent;color:var(--ouro);font-weight:bold}
 #menu button.on{background:var(--ouro);color:#111}
+.chk{display:flex;align-items:center;gap:8px;font-weight:normal;margin:8px 0}.chk input{width:auto;margin:0}body{font-family:Arial,sans-serif;margin:0;background:var(--fundo);color:var(--texto)}
 main{padding:16px;max-width:480px;margin:0 auto}.tela{display:none}.tela.ativa{display:block}
 label{display:block;margin:12px 0 6px;font-weight:bold}
 select,input[type=number],input[type=date],input[type=month],input[type=text]{width:100%;padding:13px;font-size:16px;border:1px solid #bbb;border-radius:10px;background:var(--campo);color:var(--texto)}
@@ -37,11 +39,8 @@ canvas{display:block;margin:0 auto;max-width:100%}
 #modal p{margin:8px 0}
 textarea{width:100%;padding:13px;font-size:16px;border:1px solid #bbb;border-radius:10px;background:var(--campo);color:var(--texto)}
 </style></head><body>
-<header><div id="marca"><img id="logo" src="logo.png" alt=""><h1 id="titulo">Controle Financeiro</h1></div><small id="rel">Release 1.2</small></header>
-<nav id="menu">
-<button id="bNovo" data-t="telaGasto" class="on">Novo Gasto</button><button id="bCfg" data-t="telaCfg">Configurações</button><button id="bCsv" data-t="telaCsv">Exportar</button><button id="bImpT" data-t="telaImp">Importar</button>
-<button id="bEd" data-t="telaEd">Editar Registros</button><button id="bRel" data-t="telaRel">Gráficos</button><button id="bMetas" data-t="telaMetas">Metas</button><button id="bRec" data-t="telaRec">Receitas</button>
-</nav>
+<header><img id="logo" src="logo.png" alt=""><div id="tt"><div><h1 id="titulo">Controle Financeiro</h1><small id="rel">Release 1.3</small></div></div><button id="bMenu" aria-label="Menu">☰</button>
+<nav id="menu"><button id="bNovo" data-t="telaGasto" class="on">Novo Gasto</button><button id="bCfg" data-t="telaCfg">Configurações</button><button id="bCsv" data-t="telaCsv">Exportar</button><button id="bImpT" data-t="telaImp">Importar</button><button id="bEd" data-t="telaEd">Editar Registros</button><button id="bRel" data-t="telaRel">Gráficos</button><button id="bMetas" data-t="telaMetas">Metas</button><button id="bRec" data-t="telaRec">Receitas</button></nav></header>
 <main>
 <div id="aviso"></div>
 
@@ -49,11 +48,14 @@ textarea{width:100%;padding:13px;font-size:16px;border:1px solid #bbb;border-rad
 <button class="btn voz" id="bVoz">🎤 Preencher por voz</button>
 <label for="grupo">Grupo</label><select id="grupo"></select>
 <label for="categoria">Categoria</label><select id="categoria"></select>
-<label for="valor">Valor (R$)</label><input type="number" id="valor" step="0.01" inputmode="decimal" placeholder="0,00">
 <label for="data">Data da compra</label><input type="date" id="data">
 <label for="dpag">Data do pagamento</label><input type="date" id="dpag">
-<label for="npar">Gasto parcelado</label><select id="npar"></select>
-<div id="parcs"></div>
+<label for="valor">Valor (R$)</label><input type="number" id="valor" step="0.01" inputmode="decimal" placeholder="0,00">
+<label class="chk"><input type="checkbox" id="tU"> Único</label><label class="chk"><input type="checkbox" id="tP"> Parcelado</label>
+<div id="blocoP" style="display:none">
+<label class="chk"><input type="checkbox" id="mT"> Valor total a prazo</label><label class="chk"><input type="checkbox" id="mP"> Valor da parcela</label>
+<label for="npar">Quantidade de parcelas</label><select id="npar"></select>
+<div id="parcs"></div></div>
 <label for="coment">Comentário</label><textarea id="coment" rows="3"></textarea>
 <div class="dois"><button class="btn sec" id="bDitar">🎤 Ditar texto</button><button class="btn sec" id="bGrav">⏺ Gravar áudio</button></div>
 <audio id="player" controls style="display:none;width:100%;margin-top:8px"></audio>
@@ -72,17 +74,17 @@ textarea{width:100%;padding:13px;font-size:16px;border:1px solid #bbb;border-rad
 </section>
 
 <section id="telaCsv" class="tela">
-<h2>Planilha (CSV)</h2>
+<h2>Exportar arquivo CSV</h2>
 <label for="cDe">De (mês e ano)</label><input type="month" id="cDe">
 <label for="cAte">Até (mês e ano)</label><input type="month" id="cAte">
-<button class="btn ok" id="bExp">Exportar CSV</button>
+<button class="btn ok" id="bExp">Exportar planilha CSV</button>
 <h2>Backup completo</h2>
 <button class="btn sec" id="bBkp">Exportar backup</button>
 </section>
 <section id="telaImp" class="tela">
-<h2>Importar CSV</h2>
+<h2>Importar planilha CSV</h2>
 <button class="btn sec" id="bImp">Adicionar aos registros atuais</button>
-<button class="btn sec" id="bImpR">Redefinir tudo com o CSV</button>
+<button class="btn sec" id="bImpR">Substituir tudo pelo novo CSV</button>
 <input type="file" id="inCsv" accept=".csv,text/csv,text/plain" hidden>
 <h2>Restaurar backup</h2>
 <button class="btn sec" id="bRes">Restaurar backup</button>
@@ -90,10 +92,14 @@ textarea{width:100%;padding:13px;font-size:16px;border:1px solid #bbb;border-rad
 </section>
 
 <section id="telaCfg" class="tela">
+<h2>Quem cria os registros</h2>
+<input type="text" id="quem" placeholder="Seu nome">
 <h2>Grupos</h2><button class="btn sec" id="aG">+ Adicionar Grupo</button><div id="lG"></div>
 <h2>Categorias</h2><button class="btn sec" id="aC">+ Adicionar Categoria</button><div id="lC"></div>
-<h2>Quem registra</h2>
-<input type="text" id="quem" placeholder="Seu nome">
+<h2>Receitas</h2>
+<label class="chk"><input type="checkbox" class="mr" value="l"> Operar só com receitas líquidas</label>
+<label class="chk"><input type="checkbox" class="mr" value="b"> Operar só com receitas brutas</label>
+<label class="chk"><input type="checkbox" class="mr" value="a"> Operar com receitas líquidas e brutas</label>
 <h2>Tema</h2>
 <div id="temaBox"></div>
 <button class="btn sec" id="bTemaPad">Restaurar cores padrão</button>
@@ -127,12 +133,12 @@ textarea{width:100%;padding:13px;font-size:16px;border:1px solid #bbb;border-rad
 <div class="dois"><select id="mAno" style="flex:1"></select><select id="mMes" style="flex:1"></select></div>
 <p style="font-size:12px;color:#9a9a9a">Dourado: gasto. Cinza: falta para a meta. Vermelho: acima da meta. Linha branca: a meta.</p>
 <div id="metasGraf"></div>
-<h2>Receitas Brutas</h2><div id="gRB"></div>
-<h2>Receitas Líquidas</h2><div id="gRL"></div>
+<h2 id="hRB">Receitas Brutas</h2><div id="gRB"></div>
+<h2 id="hRL">Receitas Líquidas</h2><div id="gRL"></div>
 <h2>Receitas Brutas X Líquidas</h2><div id="gBL"></div>
 <h2>Receitas X Gastos</h2><div id="gRX"></div>
 </section>
-<section id="telaMetas" class="tela"><p style="font-size:13px;color:#9a9a9a">Defina o teto de gastos de cada grupo e categoria e escolha se ele é mensal ou anual. Salva sozinho ao sair do campo. Deixe em branco para não ter meta.</p><div id="metasBox"></div></section>
+<section id="telaMetas" class="tela"><div id="metasBox"></div></section>
 <section id="telaRec" class="tela"><div id="recBox"></div></section>
 </main>
 <div id="mRec"><div><h2 id="mrT"></h2>
