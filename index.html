@@ -21,6 +21,14 @@ header h1{font-family:'Cinzel','Playfair Display','Didot','Bodoni MT',Georgia,se
 #sub{padding:10px 16px;font-size:17px;font-weight:bold;color:var(--ouro)}
 .chk{display:flex;align-items:center;gap:8px;font-weight:normal;margin:8px 0}.chk input{width:auto;margin:0}
 details[open]{max-height:260px;overflow:auto}
+.chips.um{flex-wrap:nowrap}.chips.um .chip{flex:1 1 0;min-width:0;padding:9px 2px;font-size:12px;text-align:center;white-space:nowrap}
+.chips.ct{justify-content:center}
+hr.ouro{border:0;border-top:2px solid var(--ouro);margin:22px 0}
+.mini{border:1px solid var(--ouro);background:transparent;color:var(--ouro);border-radius:8px;padding:6px 10px;font-size:16px}
+.dr{position:relative;height:30px}.dr input{position:absolute;left:0;top:0;width:100%;height:30px;margin:0;pointer-events:none;background:none;-webkit-appearance:none;appearance:none}
+.dr input::-webkit-slider-runnable-track{height:4px;background:#555;border-radius:2px}
+.dr input::-webkit-slider-thumb{pointer-events:auto;-webkit-appearance:none;width:24px;height:24px;margin-top:-10px;border-radius:50%;background:var(--ouro);border:0}
+.dr input::-moz-range-thumb{pointer-events:auto;width:24px;height:24px;border-radius:50%;background:var(--ouro);border:0}
 .g2,.g3{display:grid;gap:6px;align-items:start}.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}.g2 summary,.g3 summary{font-size:13px}body{font-family:Arial,sans-serif;margin:0;background:var(--fundo);color:var(--texto)}
 main{padding:16px;max-width:480px;margin:0 auto}.tela{display:none}.tela.ativa{display:block}
 label{display:block;margin:12px 0 6px;font-weight:bold}
@@ -114,37 +122,41 @@ textarea{width:100%;padding:13px;font-size:16px;border:1px solid #bbb;border-rad
 <section id="telaRel" class="tela">
 <details id="fQ"></details>
 <h2>Análises</h2>
-<div class="chips" id="chOpcP"><button class="chip sel" data-v="tot">Gastos Totais</button><button class="chip" data-v="pas">Gastos passados</button><button class="chip" data-v="fut">Gastos futuros</button></div>
+<div class="chips um" id="chOpcP"><button class="chip sel" data-v="tot">Gastos Totais</button><button class="chip" data-v="pas">Gastos passados</button><button class="chip" data-v="fut">Gastos futuros</button></div>
+<div class="chips ct" id="chVis"><button class="chip sel" data-v="categoria">Por categoria</button><button class="chip" data-v="grupo">Por grupo</button></div>
 <label>Meses analisados: <b id="pn">3</b></label><input type="range" id="pSl" min="1" max="24" value="3" style="width:100%">
-<div class="chips"><button class="chip" id="pCus">Período personalizado</button></div>
+<div class="chips ct"><button class="chip" id="pCus">Período personalizado</button></div>
 <div id="cust" style="display:none"><label for="dtIni">De</label><input type="month" id="dtIni"><label for="dtFim">Até</label><input type="month" id="dtFim"></div>
-<div class="chips" id="chVis"><button class="chip sel" data-v="categoria">Por categoria</button><button class="chip" data-v="grupo">Por grupo</button></div>
 <h3 id="totalPer"></h3>
 <canvas id="pizza" width="300" height="300"></canvas>
 <div id="legenda"></div>
+<hr class="ouro">
 <h2>Gastos por mês</h2>
 <details id="fG"></details><details id="fC"></details>
-<div class="chips" id="chOpcB"><button class="chip sel" data-v="tot">Gastos Totais</button><button class="chip" data-v="pas">Gastos passados</button><button class="chip" data-v="fut">Gastos futuros</button></div>
+<div class="chips um" id="chOpcB"><button class="chip sel" data-v="tot">Gastos Totais</button><button class="chip" data-v="pas">Gastos passados</button><button class="chip" data-v="fut">Gastos futuros</button></div>
+<div class="chips ct" id="chModo"><button class="chip sel" data-v="mensal">Mês a mês</button><button class="chip" data-v="acum">Acumulado</button></div>
 <div class="chips"><button class="chip" id="bCusBtn">Período personalizado</button></div>
 <div id="bCust" style="display:none"><label for="bDe">De</label><input type="month" id="bDe">
 <label for="bAte">Até (máximo 12 meses)</label><input type="month" id="bAte"></div>
-<div class="chips" id="chModo"><button class="chip sel" data-v="mensal">Mês a mês</button><button class="chip" data-v="acum">Acumulado</button></div>
 <h3 id="totBarras"></h3>
 <canvas id="barras" width="320" height="260"></canvas>
 <input type="range" id="bSl" min="0" max="0" value="0" style="width:100%;margin-top:8px">
 <p id="bSlTxt" style="text-align:center;font-size:13px;margin:0"></p>
 <p style="font-size:12px;color:#9a9a9a">Barras claras: meses ainda a pagar. Arraste o controle para ver meses anteriores ou seguintes.</p>
+<hr class="ouro">
 <h2>Situação das metas de gastos</h2>
-<div class="chips" id="chMV"><button class="chip sel" data-v="grupos">Grupos</button><button class="chip" data-v="categorias">Categorias</button></div>
-<div class="chips" id="chMP"><button class="chip sel" data-v="m">Metas mensais</button><button class="chip" data-v="a">Metas anuais</button></div>
-<div class="dois"><select id="mAno" style="flex:1"></select><select id="mMes" style="flex:1"></select></div>
-<p style="font-size:12px;color:#9a9a9a">Dourado: gasto. Cinza: falta para a meta. Vermelho: acima da meta. Linha branca: a meta.</p>
+<div class="chips ct" id="chMV"><button class="chip sel" data-v="grupos">Grupos</button><button class="chip" data-v="categorias">Categorias</button></div>
+<div class="chips ct" id="chMP"><button class="chip sel" data-v="m">Metas mensais</button><button class="chip" data-v="a">Metas anuais</button></div>
+<select id="mAno"></select>
+<div id="mPer"><label id="mPerT" style="margin:8px 0 0"></label><div class="dr"><input type="range" id="m1" min="1" max="12" value="1"><input type="range" id="m2" min="1" max="12" value="12"></div></div>
 <canvas id="metasPie" width="300" height="300" style="display:none"></canvas><div id="metasPieLeg"></div>
 <div id="metasGraf"></div>
-<h2 id="hRB">Receitas Brutas</h2><div id="gRB"></div>
-<h2 id="hRL">Receitas Líquidas</h2><div id="gRL"></div>
-<h2 id="hBL">Receitas Brutas X Líquidas</h2><div id="gBL"></div>
-<h2>Receitas X Gastos</h2><div id="gRX"></div>
+<hr class="ouro">
+<h2 id="hRB">Receitas Brutas</h2><div id="gRB"></div><hr class="ouro" id="rRB">
+<h2 id="hRL">Receitas Líquidas</h2><div id="gRL"></div><hr class="ouro" id="rRL">
+<h2 id="hBL">Receitas Brutas X Líquidas</h2><div id="gBL"></div><hr class="ouro" id="rBL">
+<h2>Receitas X Gastos</h2><div id="gRX"></div><hr class="ouro">
+<h2>Receitas X Metas</h2><div id="gRM"></div><hr class="ouro">
 </section>
 <section id="telaMetas" class="tela"><div id="metasBox"></div></section>
 <section id="telaRec" class="tela"><div id="recBox"></div></section>
