@@ -108,9 +108,9 @@ textarea{width:100%;padding:13px;font-size:16px;border:1px solid #bbb;border-rad
 </section>
 
 <section id="telaCfg" class="tela">
+<button class="btn sec" id="bLimpApp">🧹 Limpar aplicativo</button>
 <h2>Quem cria os registros</h2>
 <input type="text" id="quem" placeholder="Seu nome">
-<button class="btn sec" id="bLimpApp">Limpar aplicativo</button>
 <h2>Grupo de gastos</h2><button class="btn sec" id="aG">+ Adicionar Grupo</button><div id="lG"></div>
 <h2>Categorias de gastos</h2><button class="btn sec" id="aC">+ Adicionar Categoria</button><div id="lC"></div>
 <h2>Receitas</h2>
@@ -169,7 +169,9 @@ textarea{width:100%;padding:13px;font-size:16px;border:1px solid #bbb;border-rad
 <div id="mRec"><div><h2 id="mrT"></h2>
 <label for="mrN">Nome da receita</label><input type="text" id="mrN" placeholder="Ex.: Salário"><div id="mrNomes"></div>
 <label for="mrV">Valor (R$)</label><input type="number" id="mrV" step="0.01" inputmode="decimal">
-<label for="mrD">Data de recebimento</label><input type="date" id="mrD">
+<label class="chk"><input type="checkbox" id="mrRec"> Receita recorrente</label>
+<div id="mrRecBox" style="display:none"><label>Meses: <b id="mrNn">1</b></label><input type="range" id="mrN2" min="1" max="24" value="1" style="width:100%"><div id="mrDatas"></div></div>
+<div id="mrDW"><label for="mrD">Data de recebimento</label><input type="date" id="mrD"></div>
 <button class="btn ok" id="mrOk">Salvar</button><button class="btn sec" id="mrNo">Cancelar</button></div></div>
 <div id="mApp"><div><h2>Limpar aplicativo</h2><p>Marque o que será excluído:</p>
 <label class="chk"><input type="checkbox" class="ma" value="g"> Grupos</label><label class="chk"><input type="checkbox" class="ma" value="c"> Categorias</label>
