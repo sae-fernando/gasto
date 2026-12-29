@@ -317,27 +317,66 @@ $('maOk').onclick=async()=>{const s=[...document.querySelectorAll('#mApp .ma:che
 let mv='grupos',mp='m';
 LST.metaanos=['Anos',()=>Array.from({length:26},(_,i)=>String(2025+i))];
 function aplicaMarc(id,arr){const d=$(id),c=[...d.querySelectorAll('input:not([data-t])')];c.forEach(x=>x.checked=!arr||!arr.length||arr.includes(x.value));d.querySelector('[data-t]').checked=c.every(x=>x.checked)}
-function metaPara(ch,nome,iso){if(ch==='grupos'){const v=metaGrupoMes(nome,iso.slice(0,4),iso.slice(5,7));return v>0?{v:Math.round(v*100)/100,t:'m'}:null}const m=((dados.metas||{})[ch]||{})[nome];if(!m)return null;const a=iso.slice(0,4),me=iso.slice(5,7);
+function metaPara(ch,nome,iso){if(ch==='grupos'){const v=metaGrupoMes(nome,iso.slice(0,4),iso.slice(5,7));return v>0?{v:Math.round(v*100)/100,t:'m'}:null}const m=((dados.metas||{})[ch]||{})[nome];if(!m)return null;if(m.serie==='v'){const v=mVal(m,nome,null,iso.slice(0,4),iso.slice(5,7));return{v:Math.round(v*100)/100,t:'m'}}const a=iso.slice(0,4),me=iso.slice(5,7);
  if(m.anos&&m.anos.length&&!m.anos.includes(a))return null;if(m.meses&&m.meses.length&&!m.meses.includes(me))return null;return{v:m.v,t:m.t}}
 function mtCols(g){const m=g.mt||{g:metaPara('grupos',g.grupo,pc(g)[0].d),c:metaPara('categorias',g.categoria,pc(g)[0].d)},f=x=>x?[String(x.v).replace('.',','),x.t==='a'?'Anual':'Mensal']:['',''];
  return[((dados.catG||{})[g.categoria]||[]).join('|'),...f(m.g),...f(m.c)]}
 function metasMes(base,sel,T){const all=base==='grupos'?dados.grupos:dados.categorias,ts=sel.length===all.length,r=[],C=((dados.metas||{}).categorias)||{};
- T.forEach(k=>{let s=0;const a=k.slice(0,4),me=k.slice(5,7);all.forEach(n=>{if(!(ts||sel.includes(n)))return;s+=base==='grupos'?metaGrupoMes(n,a,me):(C[n]?mEq(C[n],a,me):0)});r.push({d:k+'-01',v:s,m:true})});return r}
+ T.forEach(k=>{let s=0;const a=k.slice(0,4),me=k.slice(5,7);all.forEach(n=>{if(!(ts||sel.includes(n)))return;s+=base==='grupos'?metaGrupoMes(n,a,me):(C[n]?mVal(C[n],n,null,a,me):0)});r.push({d:k+'-01',v:s,m:true})});return r}
 let metaVis={grupos:false,categorias:false},metaAb={};
 function perMetas(){const a=+$('m1').value,b=+$('m2').value;$('mPerT').textContent='Período: '+MN[a-1]+(a===b?'':' a '+MN[b-1])}
 $('m1').oninput=()=>{if(+$('m1').value>+$('m2').value)$('m2').value=$('m1').value;perMetas();metasGraf()};
 $('m2').oninput=()=>{if(+$('m2').value<+$('m1').value)$('m1').value=$('m2').value;perMetas();metasGraf()};
 $('mAno').onchange=metasGraf;
+const MC={ref:'l',ini:null};
+function iniMC(){const b=$('metasCh');b.innerHTML=`<div class="chips ct"><label class="chk"><input type="checkbox" class="rf" value="b"> Receita Bruta</label><label class="chk" style="margin-left:14px"><input type="checkbox" class="rf" value="l" checked> Receita Líquida</label></div><p class="gw" style="color:#ff5252;font-weight:bold;margin:4px 0;text-align:center"></p><canvas width="320" height="270"></canvas><input type="range" class="gs" min="0" max="0" value="0" style="width:100%;margin-top:8px"><p class="gx" style="text-align:center;font-size:13px;margin:0"></p><p style="font-size:12px;color:#9a9a9a">Barra: meta de gastos dos grupos, com o valor e o % da receita do mês. Linha branca: receita do mês. Barra vermelha: meta acima da receita. Use as caixas dos grupos para ver só alguns.</p>`;
+ b.querySelectorAll('.rf').forEach(c=>c.onchange=()=>{MC.ref=c.checked?c.value:MC.ref;b.querySelectorAll('.rf').forEach(z=>z.checked=z.value===MC.ref);desenhaMC()});
+ b.querySelector('.gs').oninput=e=>{MC.ini=+e.target.value;desenhaMC()}}
+function desenhaMC(){const box=$('metasCh'),h=ym(new Date());dados.metas=dados.metas||{grupos:{},categorias:{}};dados.metas.categorias=dados.metas.categorias||{};
+ const C=dados.metas.categorias,ys=new Set();for(const c in C){const m=C[c];if(m.anos&&m.anos.length)m.anos.forEach(y=>ys.add(y))}if(!ys.size)ys.add(h.slice(0,4));
+ const yl=[...ys].sort(),T=[];for(let k=yl[0]+'-01';k<=yl[yl.length-1]+'-12';k=mk(k,1))T.push(k);while(T.length<12)T.push(mk(T[T.length-1],1));
+ if(MC.ini===null)MC.ini=Math.max(0,T.indexOf(h.slice(0,4)+'-01'));MC.ini=Math.max(0,Math.min(MC.ini,T.length-12));
+ const sl=box.querySelector('.gs');sl.max=T.length-12;sl.value=MC.ini;const W=T.slice(MC.ini,MC.ini+12),GS=dados.gMarcM&&dados.gMarcM.length?dados.gMarcM:dados.grupos;
+ const metas=W.map(k=>GS.reduce((p,g)=>p+metaGrupoMes(g,k.slice(0,4),k.slice(5,7)),0)),recs=W.map(k=>(dados.receitas||[]).filter(r=>r.t===MC.ref&&r.d.startsWith(k)).reduce((p,r)=>p+r.v,0));
+ const c=box.querySelector('canvas'),x=c.getContext('2d'),CW=c.width,H=c.height,bw=(CW-20)/12,topo=34,base=H-40,mx=Math.max(...metas,...recs,1),esc=(base-topo)/mx,fm=n=>n>=1000?(n/1000).toFixed(1).replace('.',',')+'k':String(Math.round(n));
+ x.clearRect(0,0,CW,H);x.textAlign='center';let aviso=false;
+ W.forEach((k,i)=>{const px=10+i*bw,hm=metas[i]*esc,hr=recs[i]*esc,vm=metas[i]>0&&metas[i]>recs[i];if(vm)aviso=true;
+  x.fillStyle=vm?'#e53935':cv('botao');x.fillRect(px+3,base-hm,bw-6,hm);
+  x.fillStyle=cv('texto');x.font='9px Arial';x.fillText(fm(metas[i]),px+bw/2,base-hm-14);x.fillText(recs[i]>0?Math.round(metas[i]/recs[i]*100)+'%':'s/ rec.',px+bw/2,base-hm-4);
+  if(recs[i]>0)x.fillRect(px,base-hr-1,bw,2);
+  x.font='bold 12px Arial';x.fillText('JFMAMJJASOND'[+k.slice(5)-1],px+bw/2,H-24);x.font='10px Arial';x.fillText(k.slice(2,4),px+bw/2,H-10)});
+ box.querySelector('.gw').textContent=aviso?'Atenção, meta de gasto superior a receita':'';
+ box.querySelector('.gx').textContent=`${MN[+W[0].slice(5)-1].slice(0,3)}/${W[0].slice(2,4)} a ${MN[+W[11].slice(5)-1].slice(0,3)}/${W[11].slice(2,4)}`}
+let sugestao=[];
+function abrirSug(){$('mSug').style.display='block';calcSug()}
+function calcSug(){const ref=([...document.querySelectorAll('#mSug .sr')].find(c=>c.checked)||{value:'l'}).value,sob=+$('sSobra').value||0,N=+$('sH').value,h=ym(new Date()),ini=mk(h,1-N);$('sHn').textContent=N;
+ const R=dados.receitas.filter(r=>r.t===ref&&r.d.slice(0,7)>=ini&&r.d.slice(0,7)<=h).reduce((p,r)=>p+r.v,0)/N,gc={};let tg=0;
+ dados.gastos.forEach(g=>pc(g).forEach(p=>{const k=p.d.slice(0,7);if(k<ini||k>h)return;gc[g.categoria]=(gc[g.categoria]||0)+p.v;tg+=p.v}));
+ const box=$('sRes');box.innerHTML='';sugestao=[];if(!R||!tg){box.textContent=!R?'Não há receitas desse tipo no período do histórico.':'Não há gastos no período do histórico.';return}
+ const alvo=R*(1-sob/100);box.innerHTML=`<p>Receita média mensal: <b>${reais(R)}</b><br>Gasto mensal sugerido: <b>${reais(alvo)}</b> (sobram ${sob}%, ou ${reais(R*sob/100)})</p>`;
+ Object.entries(gc).sort((a,b)=>b[1]-a[1]).forEach(([c,v])=>{const s=Math.round(alvo*v/tg*100)/100;sugestao.push([c,s]);const d=document.createElement('div');d.style.cssText='display:flex;justify-content:space-between;gap:8px;font-size:14px;margin:3px 0';d.innerHTML='<span></span><span></span>';d.firstChild.textContent=`${c} (${(v/tg*100).toFixed(1).replace('.',',')}%)`;d.lastChild.textContent=reais(s);box.append(d)})}
+$('sH').oninput=$('sSobra').oninput=calcSug;
+document.querySelectorAll('#mSug .sr').forEach(c=>c.onchange=()=>{document.querySelectorAll('#mSug .sr').forEach(z=>z.checked=z===c);calcSug()});
+$('sNo').onclick=()=>$('mSug').style.display='none';
+$('sOk').onclick=async()=>{if(!sugestao.length)return alert('Não há sugestões para aplicar.');if(!confirm('Isso cria metas mensais planas para '+sugestao.length+' categorias, substituindo as que já existem nelas. Continuar?'))return;
+ dados.metas.categorias=dados.metas.categorias||{};sugestao.forEach(([c,s])=>{if(dados.categorias.includes(c))dados.metas.categorias[c]={serie:'p',v:s,t:'m',anos:[],meses:[]}});
+ $('mSug').style.display='none';await guardar();metasUI()};
+iniMC();
+function mVal(m,c,g,a,q){if(m.serie==='v'){const gs=g?[g]:((dados.catG||{})[c]||[]),L=gs.length?gs:[''];let s=0;
+  L.forEach(x=>{const k=m.t==='m'?`${a}|${q}|${x}`:`${a}||${x}`,v=(m.linhas&&m.linhas[k]!==undefined)?m.linhas[k]:(m.base||0);s+=m.t==='m'?v:v/12});return s}
+ return mEq(m,a,q)}
 function mEq(m,a,q){if(m.anos&&m.anos.length&&!m.anos.includes(a))return 0;if(m.meses&&m.meses.length&&!m.meses.includes(q))return 0;return m.t==='m'?m.v:m.v/12}
-function metaGrupoMes(g,a,q){let s=0;const C=((dados.metas||{}).categorias)||{};for(const c in C){if(((dados.catG||{})[c]||[]).includes(g))s+=mEq(C[c],a,q)}return s}
+function metaGrupoMes(g,a,q){let s=0;const C=((dados.metas||{}).categorias)||{};for(const c in C){if(((dados.catG||{})[c]||[]).includes(g))s+=mVal(C[c],c,g,a,q)}return s}
 const inter=(arr,sel,tot)=>sel.length===tot||(!arr||!arr.length?sel.length>0:arr.some(x=>sel.includes(x)));
 const passaF=(m,fa,fm)=>inter(m.anos,marc(fa),26)&&inter(m.meses,marc(fm),12);
-function tabGrupo(g,fa,fm){const C=dados.metas.categorias,vs=dados.categorias.filter(c=>((dados.catG||{})[c]||[]).includes(g)&&C[c]&&passaF(C[c],fa,fm)).map(c=>[c,C[c].t==='m'?C[c].v:C[c].v/12]);return{vs,tot:vs.reduce((p,x)=>p+x[1],0)}}
+function tabGrupo(g,fa,fm){const C=dados.metas.categorias,A=marc(fa),M=marc(fm),h=new Date(),ra=A.length===26?String(h.getFullYear()):(A[0]||String(h.getFullYear())),rm=M.length===12?String(h.getMonth()+1).padStart(2,'0'):(M[0]||'01');
+ const vs=dados.categorias.filter(c=>((dados.catG||{})[c]||[]).includes(g)&&C[c]&&(C[c].serie==='v'||passaF(C[c],fa,fm))).map(c=>[c,mVal(C[c],c,g,ra,rm)]).filter(x=>x[1]>0);
+ return{vs,tot:vs.reduce((p,x)=>p+x[1],0),ref:rm+'/'+ra}}
 function metasUI(){dados.metas=dados.metas||{grupos:{},categorias:{}};dados.metas.categorias=dados.metas.categorias||{};dados.gMarcM=dados.gMarcM||[];const b=$('metasBox');b.innerHTML='';
  [['grupos','Grupos'],['categorias','Categorias']].forEach(([ch,tit])=>{
   const h=document.createElement('h2');h.style.cssText='display:flex;justify-content:space-between;align-items:center';const ht=document.createElement('span');ht.textContent=tit;const tg=document.createElement('button');tg.className='mini';tg.textContent=metaVis[ch]?'Ocultar':'Exibir';h.append(ht,tg);b.append(h);
   const cont=document.createElement('div');cont.style.display=metaVis[ch]?'block':'none';b.append(cont);tg.onclick=()=>{metaVis[ch]=!metaVis[ch];cont.style.display=metaVis[ch]?'block':'none';tg.textContent=metaVis[ch]?'Ocultar':'Exibir'};
-  const fa='mfa_'+ch,fm='mfm_'+ch,fl=document.createElement('div');fl.className='g2';fl.innerHTML=`<details id="${fa}"></details><details id="${fm}"></details>`;const lst=document.createElement('div');cont.append(fl,lst);
+  const fa='mfa_'+ch,fm='mfm_'+ch,fl=document.createElement('div');fl.className='g2';fl.innerHTML=`<details id="${fa}"></details><details id="${fm}"></details>`;const lst=document.createElement('div');if(ch==='categorias'){const bs=document.createElement('button');bs.className='btn sec';bs.textContent='Sugerir metas';bs.onclick=abrirSug;cont.append(bs)}cont.append(fl,lst);
   const desenha=()=>{lst.innerHTML='';const full=marc(fa).length===26&&marc(fm).length===12;
    dados[ch].forEach((n,ix)=>{
     if(ch==='categorias'){const M=dados.metas.categorias[n];if(dados.gMarcM.length&&!((dados.catG||{})[n]||[]).some(g=>dados.gMarcM.includes(g)))return;if(!full&&!(M&&passaF(M,fa,fm)))return}
@@ -353,26 +392,56 @@ function metasUI(){dados.metas=dados.metas||{grupos:{},categorias:{}};dados.meta
     let sv=null,pos=null,mostra=null;
     if(ch==='grupos'){
      const T=tabGrupo(n,fa,fm),ln=(a,c)=>{const d=document.createElement('div');d.style.cssText='display:flex;justify-content:space-between;gap:8px;font-size:14px;margin:3px 0';const s1=document.createElement('span'),s2=document.createElement('span');s1.textContent=a;s2.textContent=c;d.append(s1,s2);return d};
-     body.append(ln('Valor total (mensal)',reais(T.tot)),ln('Equivalente anual',reais(T.tot*12)));
+     body.append(ln('Valor total (mensal, '+T.ref+')',reais(T.tot)),ln('Equivalente anual',reais(T.tot*12)));
      T.vs.sort((x,y)=>ordC(x[0],y[0])).forEach(([c,v])=>body.append(ln(c,`${reais(v)} · ${T.tot?(v/T.tot*100).toFixed(1).replace('.',','):0}%`)));
      if(!T.vs.length)body.append(ln('Nenhuma meta de categoria neste grupo',''))
     }else{
-     const m=dados.metas.categorias[n]||{v:'',t:'m',anos:[],meses:[]},r1=document.createElement('div');r1.style.cssText='display:flex;gap:8px';
-     const v=document.createElement('input');v.type='number';v.step='0.01';v.placeholder='Teto em R$';v.value=m.v;v.style.flex='1';
-     const t=document.createElement('select');t.innerHTML='<option value="m">Mensal</option><option value="a">Anual</option>';t.value=m.t;t.style.flex='0 0 110px';r1.append(v,t);
-     const ida='ma_'+id,idm='mm_'+id,g2=document.createElement('div');g2.className='g2';g2.style.margin='6px 0';g2.innerHTML=`<details id="${ida}"></details><details id="${idm}"></details>`;
-     const tab=document.createElement('div');tab.style.marginTop='8px';body.append(r1,g2,tab);
-     mostra=()=>{const s=dados.metas.categorias[n];if(!s){tab.textContent='Meta ainda não salva.';return}
-      tab.innerHTML='<table style="width:100%;font-size:13px"><tr><td>Valor</td><td></td></tr><tr><td>Tipo</td><td></td></tr><tr><td>Anos</td><td></td></tr><tr><td>Meses</td><td></td></tr></table>';const c=tab.querySelectorAll('td:last-child');
-      c[0].textContent=reais(s.v);c[1].textContent=s.t==='a'?'Anual':'Mensal';c[2].textContent=s.anos&&s.anos.length?s.anos.join(', '):'Todos';c[3].textContent=s.meses&&s.meses.length?s.meses.map(x=>MN[+x-1].slice(0,3)).join(', '):'Todos'};
+     const m=dados.metas.categorias[n]||{v:'',t:'m',anos:[],meses:[],serie:'p'},S={serie:m.serie||'p'},LN=Object.assign({},m.linhas||{}),LR={};let cur=[];
+     const num=(ph,val)=>{const i=document.createElement('input');i.type='number';i.step='0.01';i.placeholder=ph;i.value=val;return i},mkT=val=>{const s=document.createElement('select');s.innerHTML='<option value="m">Mensal</option><option value="a">Anual</option>';s.value=val;return s};
+     const ida='ma_'+id,idm='mm_'+id,idc='mc_'+id,idd='md_'+id;
+     const sr=document.createElement('div');sr.className='g2';sr.innerHTML='<label class="chk"><input type="checkbox" class="sp"> Plana</label><label class="chk"><input type="checkbox" class="sv"> Variável</label>';const cp=sr.querySelector('.sp'),cvv=sr.querySelector('.sv');
+     const pl=document.createElement('div'),r1=document.createElement('div');r1.style.cssText='display:flex;gap:8px';
+     const v=num('Teto em R$',m.serie==='v'?'':m.v),t=mkT(m.serie==='v'?'m':m.t);v.style.flex='1';t.style.flex='0 0 110px';r1.append(v,t);
+     const g2=document.createElement('div');g2.className='g2';g2.style.margin='6px 0';g2.innerHTML=`<details id="${ida}"></details><details id="${idm}"></details>`;pl.append(r1,g2);
+     const va=document.createElement('div'),rb=document.createElement('div');rb.style.cssText='display:flex;align-items:center;gap:8px;margin-bottom:6px';
+     const bl=document.createElement('b');bl.textContent='Valor base';const base=num('Valor base em R$',m.serie==='v'?m.base:'');base.style.flex='1';rb.append(bl,base);
+     const tv=mkT(m.serie==='v'?m.t:'m'),g3=document.createElement('div');g3.className='g3';g3.style.margin='6px 0';g3.innerHTML=`<span></span><details id="${idc}"></details><details id="${idd}"></details>`;g3.firstChild.replaceWith(tv);
+     const lb=document.createElement('div');va.append(rb,g3,lb);
+     const tab=document.createElement('div');tab.style.marginTop='8px';
+     const recPer=(a,q,ref)=>(dados.receitas||[]).filter(r=>r.t===ref&&r.d.startsWith(q?a+'-'+q:a)).reduce((p,r)=>p+r.v,0);
+     const linhas=()=>{lb.innerHTML='';cur=[];g3.lastChild.style.display=tv.value==='a'?'none':'';if(S.serie!=='v')return;
+      const A=marc(idc),Mm=marc(idd),mens=tv.value==='m',gs=(dados.catG||{})[n]||[],Gs=gs.length?gs:[''],cb=[];
+      A.forEach(a=>{if(mens)Mm.forEach(q=>Gs.forEach(g=>cb.push([a,q,g])));else Gs.forEach(g=>cb.push([a,'',g]))});
+      if(cb.length>120){lb.textContent='Muitas combinações ('+cb.length+'). Marque menos anos ou meses (máximo 120 linhas).';return}
+      cb.forEach(([a,q,g])=>{const key=`${a}|${q}|${g}`;cur.push(key);if(LN[key]===undefined)LN[key]=+base.value||0;LR[key]=LR[key]||'l';
+       const w=document.createElement('div');w.style.cssText='border-top:1px solid #333;padding:8px 0';
+       const tt=document.createElement('b');tt.textContent=[a,q?MN[+q-1][0].toUpperCase()+MN[+q-1].slice(1):'',g].filter(Boolean).join(' · ');
+       const c2=document.createElement('div');c2.className='chips ct';c2.innerHTML='<button class="chip">% Receita Bruta</button><button class="chip">% Receita Líquida</button>';const [b1,b2]=c2.children;
+       const wr=document.createElement('div');wr.style.cssText='position:relative;padding-top:16px';const pcl=document.createElement('span');pcl.style.cssText='position:absolute;top:0;font-size:11px;color:var(--ouro);transform:translateX(-50%);white-space:nowrap';
+       const sl=document.createElement('input');sl.type='range';sl.min=0;sl.max=100;sl.step=.5;sl.style.width='100%';wr.append(pcl,sl);
+       const vl=num('Valor (R$)',LN[key]);vl.style.marginTop='6px';
+       const atual=()=>{const rec=recPer(a,q,LR[key]),p=rec?Math.min(100,LN[key]/rec*100):0;sl.value=p;pcl.textContent=rec?p.toFixed(1).replace('.',',')+'%':'sem receita';pcl.style.left=`calc(${p}% + ${(50-p)*.24}px)`;b1.classList.toggle('sel',LR[key]==='b');b2.classList.toggle('sel',LR[key]==='l')};
+       b1.onclick=()=>{LR[key]='b';atual()};b2.onclick=()=>{LR[key]='l';atual()};
+       sl.oninput=()=>{LN[key]=Math.round(recPer(a,q,LR[key])*sl.value)/100;vl.value=LN[key];atual()};
+       vl.oninput=()=>{LN[key]=+vl.value||0;atual()};
+       w.append(tt,c2,wr,vl);lb.append(w);atual()})};
+     const setS=s=>{S.serie=s;cp.checked=s==='p';cvv.checked=s==='v';pl.style.display=s==='p'?'block':'none';va.style.display=s==='v'?'block':'none';linhas()};
+     cp.onchange=()=>setS('p');cvv.onchange=()=>setS('v');base.oninput=()=>{const b2=+base.value||0;for(const k in LN)LN[k]=b2;linhas()};tv.onchange=linhas;
+     body.append(sr,pl,va,tab);
+     mostra=()=>{const s=dados.metas.categorias[n];tab.innerHTML='';if(!s){tab.textContent='Meta ainda não salva.';return}
+      const rows=[['Série',s.serie==='v'?'Variável':'Plana'],[s.serie==='v'?'Valor base':'Valor',reais(s.v)],['Tipo',s.t==='a'?'Anual':'Mensal'],['Anos',s.anos&&s.anos.length?s.anos.join(', '):'Todos'],['Meses',s.meses&&s.meses.length?s.meses.map(x=>MN[+x-1].slice(0,3)).join(', '):'Todos']];
+      if(s.serie==='v')rows.push(['Linhas',String(Object.keys(s.linhas||{}).length)]);
+      const tb2=document.createElement('table');tb2.style.cssText='width:100%;font-size:13px';rows.forEach(([a,c])=>{const r=tb2.insertRow();r.insertCell().textContent=a;r.insertCell().textContent=c});tab.append(tb2)};
      sv=document.createElement('button');sv.className='mini';sv.textContent='💾';sv.title='Salvar meta';
-     sv.onclick=async()=>{const x=parseFloat(v.value);if(x>0){const pega=(i2,tot)=>{const s=marc(i2);return s.length===tot?[]:s};dados.metas.categorias[n]={v:x,t:t.value,anos:pega(ida,26),meses:pega(idm,12)}}else delete dados.metas.categorias[n];
-      await guardar();sv.textContent='✔';sv.style.color='#2e7d32';setTimeout(()=>{sv.textContent='💾';sv.style.color=''},1500);mostra()};
-     pos=()=>{filtro(ida,'metaanos',()=>{});filtro(idm,'meses',()=>{});aplicaMarc(ida,m.anos);aplicaMarc(idm,m.meses)}
+     sv.onclick=async()=>{if(S.serie==='v'){const b3=parseFloat(base.value);if(base.value!==''&&b3>=0){const sa2=marc(idc),sm2=tv.value==='m'?marc(idd):[];linhas();const L2={};cur.forEach(k=>L2[k]=LN[k]);dados.metas.categorias[n]={serie:'v',t:tv.value,v:b3,base:b3,anos:sa2,meses:sm2,linhas:L2}}else delete dados.metas.categorias[n]}
+      else{const x=parseFloat(v.value);if(x>0){const pega=(i2,tot)=>{const s=marc(i2);return s.length===tot?[]:s};dados.metas.categorias[n]={serie:'p',v:x,t:t.value,anos:pega(ida,26),meses:pega(idm,12)}}else delete dados.metas.categorias[n]}
+      await guardar();sv.textContent='✔';sv.style.color='#2e7d32';setTimeout(()=>{sv.textContent='💾';sv.style.color=''},1500);mostra();desenhaMC()};
+     pos=()=>{filtro(ida,'metaanos',()=>{});filtro(idm,'meses',()=>{});aplicaMarc(ida,m.serie==='v'?[]:m.anos);aplicaMarc(idm,m.serie==='v'?[]:m.meses);
+      filtro(idc,'metaanos',linhas);filtro(idd,'meses',linhas);aplicaMarc(idc,m.serie==='v'?m.anos:[String(new Date().getFullYear())]);aplicaMarc(idd,m.serie==='v'?m.meses:[]);setS(S.serie)}
     }
     tb.onclick=()=>{metaAb[id]=!metaAb[id];body.style.display=metaAb[id]?'block':'none';if(metaAb[id]&&mostra)mostra()};
     if(sv)bx.append(sv);bx.append(tb);nm.append(bx);l.append(nm,body);lst.append(l);if(pos)pos();if(metaAb[id]&&mostra)mostra()})};
-  filtro(fa,'metaanos',desenha);filtro(fm,'meses',desenha);desenha()})}
+  filtro(fa,'metaanos',desenha);filtro(fm,'meses',desenha);desenha()});desenhaMC()}
 function fillMetas(){const h=new Date(),ya=[...new Set(dados.gastos.flatMap(g=>pc(g).map(p=>p.d.slice(0,4))).concat(String(h.getFullYear())))].sort();
  $('mAno').innerHTML=ya.map(a=>`<option>${a}</option>`).join('');$('mAno').value=h.getFullYear();
  $('m1').value=$('m2').value=h.getMonth()+1;perMetas();$('mPer').style.display=mp==='m'?'':'none'}
@@ -380,7 +449,7 @@ function metasGraf(){dados.metas=dados.metas||{grupos:{},categorias:{}};const ch
  dados.gastos.forEach(g=>pc(g).forEach(p=>{if(p.d.slice(0,4)!==a||(mens&&(+p.d.slice(5,7)<m1||+p.d.slice(5,7)>m2)))return;const n=g[ch==='grupos'?'grupo':'categoria'];gasto[n]=(gasto[n]||0)+p.v}));
  const nM=m=>m.meses&&m.meses.length?m.meses.length:12;let it;
  if(ch==='grupos')it=dados.grupos.map(n=>{let s=0;for(let q=mens?m1:1;q<=(mens?m2:12);q++)s+=metaGrupoMes(n,a,String(q).padStart(2,'0'));return{n,meta:s>0?s:null,g:gasto[n]||0}}).filter(i=>i.meta!==null);
- else it=Object.entries(dados.metas[ch]).map(([n,m])=>{const ap=!m.anos||!m.anos.length||m.anos.includes(a);let meta=null;
+ else it=Object.entries(dados.metas[ch]).map(([n,m])=>{if(m.serie==='v'){let s=0;for(let q=mens?m1:1;q<=(mens?m2:12);q++)s+=mVal(m,n,null,a,String(q).padStart(2,'0'));return{n,meta:s>0?s:null,g:gasto[n]||0}}const ap=!m.anos||!m.anos.length||m.anos.includes(a);let meta=null;
   if(ap){if(mens){let s=0,any=false;for(let q=m1;q<=m2;q++){if(!m.meses||!m.meses.length||m.meses.includes(String(q).padStart(2,'0'))){s+=m.t==='m'?m.v:m.v/12;any=true}}meta=any?s:null}else meta=m.t==='a'?m.v:m.v*nM(m)}
   return{n,meta,g:gasto[n]||0}}).filter(i=>i.meta!==null);
  if(!it.length){$('metasPie').style.display='none';$('metasPieLeg').innerHTML='';box.textContent='Nenhuma meta definida aqui. Defina no menu Metas.';return}
@@ -454,7 +523,7 @@ telaCsv:['Exportar',[['De e Até','mês e ano inicial e final do período.'],['E
 telaImp:['Importar',[['Adicionar aos registros atuais','lê um CSV (por exemplo, vários empilhados) e acrescenta os registros novos, pulando os que já existem. Cria grupos e categorias que faltarem. CSV não leva fotos.'],['Substituir tudo pelo novo CSV','apaga todos os registros atuais, com as fotos, e usa só o CSV. Pede confirmação antes.'],['Restaurar backup','troca todos os dados atuais pelos de um arquivo de backup. Use com cuidado.']]],
 telaRec:['Receitas',[['Filtros Anos, Meses e Nomes','marque um ou mais em cada lista (Todos marca tudo). O total acumulado e a lista de receitas mostram só o que passa pelos três filtros.'],['Adicionar Receita Bruta / Líquida','abre a janela para digitar o nome, o valor e a data de recebimento. Os nomes já usados aparecem com uma bolinha: toque nela para reutilizar o nome.'],['✏️ e 🗑️','editam ou excluem a receita.']]],
 telaCfg:['Configurações',[['Quem cria os registros','seu nome, que vai em cada registro novo e na coluna Quem registra do CSV.'],['Limpar aplicativo','abre uma lista para marcar o que será excluído: grupos, categorias, receitas, gastos e metas. Pede confirmação, não tem volta, e vale só neste aparelho. Faça um backup antes.'],['Receitas','escolha operar só com líquidas, só com brutas ou com as duas. Isso mostra ou esconde as seções Receitas Brutas e Receitas Líquidas em Gráficos.'],['Grupo de gastos','marque a caixa de um ou mais grupos para ver na lista de Categorias só as categorias deles; sem nenhuma marcada, aparecem todas. ✏️ renomeia e 🗑️ apaga (os gastos continuam salvos).'],['+ Adicionar Grupo','cria um novo grupo.'],['Categorias de gastos','mostram em cinza os grupos a que pertencem. ✏️ abre a janela para renomear, escolher os grupos ou criar um grupo novo. No Novo Gasto, ao escolher o grupo, só aparecem as categorias dele; categorias sem grupo aparecem sempre.'],['+ Adicionar Categoria','cria a categoria e já permite escolher os grupos.'],['Tema','escolha as cores da barra superior, do fundo, do destaque dourado, dos campos, dos botões e dos textos. Restaurar cores padrão volta ao preto e dourado.']]],
-telaMetas:['Metas',[['','Defina o teto de gastos de cada categoria. O valor de cada grupo é a soma das metas das suas categorias. Use o botão 💾 da categoria para salvar.'],['☰','abre e fecha os detalhes do quadro. Na categoria: valor, Mensal ou Anual, Anos, Meses e o que está salvo. No grupo: o valor total e a divisão entre as categorias, em R$ e %, só para consulta.'],['Teto, Mensal ou Anual','digite o valor máximo de gastos e escolha se ele é mensal ou anual. Deixe em branco e salve para remover a meta.'],['Anos e Meses','listas com caixas de marcar (anos de 2025 a 2050 e os 12 meses) dizem a quais períodos a meta vale. Todos vale para qualquer período. Ao abrir a lista, o título fica fixo no topo: toque nele para fechar.'],['Filtros Anos e Meses','abaixo de Exibir, em Grupos e em Categorias: mostram só as metas que valem para os anos e meses marcados.'],['💾','salva a meta da categoria. Ela só vale depois de salva.'],['Exibir / Ocultar','mostra ou esconde a seção.'],['Caixa nos grupos','marque um ou mais grupos para listar em Categorias só as categorias deles; sem nenhuma marcada, aparecem todas.']]],
+telaMetas:['Metas',[['','Defina o teto de gastos de cada categoria. O valor de cada grupo é a soma das metas das suas categorias. Use o botão 💾 da categoria para salvar.'],['☰','abre e fecha os detalhes do quadro. Na categoria: Plana ou Variável, valores, Anos, Meses e o que está salvo. No grupo: o valor total e a divisão entre as categorias, em R$ e %, só para consulta.'],['Plana','um único valor, Mensal ou Anual, que vale para os anos e meses marcados (todos, se tudo estiver marcado).'],['Variável','o Valor base vale para todos os períodos. Escolha Mensal ou Anual, os Anos e os Meses: cada combinação de ano, mês e grupo da categoria vira uma linha com valor próprio. Em cada linha, % Receita Bruta ou Líquida e o controle deslizante calculam o valor como % da receita daquele período, ou você digita o valor. Alterar o Valor base preenche todas as linhas de novo.'],['Anos e Meses','listas com caixas de marcar (anos de 2025 a 2050). Ao abrir a lista, o título fica fixo no topo: toque nele para fechar.'],['Filtros Anos e Meses','abaixo de Exibir: mostram só as metas que valem para os anos e meses marcados.'],['Sugerir metas','em Categorias: escolha a receita (bruta ou líquida), quanto deve sobrar por mês (%) e o histórico de 1 a 36 meses. O app distribui o gasto mensal possível entre as categorias, na proporção do que você gastou. Aplicar cria metas mensais planas.'],['💾','salva a meta da categoria. Ela só vale depois de salva.'],['Exibir / Ocultar','mostra ou esconde a seção.'],['Caixa nos grupos','marque um ou mais grupos para listar em Categorias só as categorias deles e para o gráfico Metas X Receitas; sem nenhuma marcada, valem todos.'],['Metas X Receitas','barras com a meta de gastos dos grupos por mês, o valor e o % da receita escolhida (bruta ou líquida). A linha branca é a receita do mês. Barra vermelha: meta acima da receita. O controle deslizante anda pelos meses.']]],
 telaRel:['Gráficos',[['Meses e Período personalizado','em Análises, o controle deslizante escolhe de 1 a 24 meses. Em Gastos por mês, a janela é de 12 meses e você anda com o controle deslizante. Nas Receitas Brutas e Líquidas, o controle vai de 1 a 12 meses. Em Brutas X Líquidas e Receitas X Gastos há também Período personalizado, com De e Até de até 12 meses.'],['Por categoria / Por grupo','muda o que a pizza mostra.'],['Grupos e Categorias','listas com marcas para filtrar o gráfico de barras. Todos marca ou desmarca tudo.'],['Barras: período','a janela mostra 12 meses; Período personalizado aceita de 1 a 12 meses.'],['Mês a mês / Acumulado','barras do total de cada mês ou da soma ao longo do período.'],['Quem registra','filtro por pessoa, com os nomes da coluna Quem registra dos registros. Vale para as análises e para as barras.'],['Gastos Totais, passados e futuros','valem para as Análises e para as barras. Passados é o que já foi pago (pagamento até hoje), futuros é o que ainda será pago e totais é tudo. Os gráficos usam a data de pagamento de cada parcela.'],['Controle deslizante','abaixo das barras: arraste para ver meses anteriores ou seguintes e mudar a proporção entre passados e futuros. Barras claras são meses ainda a pagar.'],['Situação das metas','escolha Grupos ou Categorias, metas mensais ou anuais, o ano e, nas metas mensais, o período com o controle de dois pontos (mês inicial e final). Gasto em dourado, o que falta em cinza, o que passou em vermelho, e a linha branca marca a meta. Meta anual vira mensal dividida por 12. A pizza mostra a parte de cada meta no total, e a linha no topo mostra o total das metas do período.'],['Receitas Brutas e Líquidas','gráficos de barras das receitas cadastradas, pela data de recebimento: Receitas Totais, Futuras ou Passadas, janela de Ano inteiro, 3, 6 ou 9 meses, controle deslizante, e Mês a mês ou Acumulado.'],['Receitas Brutas X Líquidas','aparece só com a opção Operar com receitas líquidas e brutas. A barra da bruta fica atrás e a da líquida na frente, em dois tons de dourado. Meses futuros aparecem em dois tons de cinza.'],['Receitas X Metas','igual à Receitas X Gastos, mas compara a receita com as metas do menu Metas, mês a mês. Escolha Metas de grupos ou Metas de categorias e filtre quais entram. Meta anual conta dividida por 12.'],['Receitas X Gastos','receita escolhida (bruta ou líquida) menos os gastos do mês, pela data de pagamento. Barra para cima, em verde, é sobra e barra para baixo, em vermelho, é falta. Os botões Grupos e Categorias filtram os gastos. Meses futuros aparecem em cinza.']]]};
 function instr(id){const[t,l]=INS[id];$('mTit').textContent='Instruções: '+t;$('mTxt').innerHTML=l.map(([b,x])=>b?`<p><b>${b}:</b> ${x}</p>`:`<p>${x}</p>`).join('');$('modal').style.display='block'}
 $('mVolta').onclick=()=>$('modal').style.display='none';
